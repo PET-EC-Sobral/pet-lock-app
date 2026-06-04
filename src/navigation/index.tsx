@@ -5,7 +5,7 @@ import {
 import { useLinkBuilder } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { HomeIcon, type LucideProps, UsersIcon } from 'lucide-react-native'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { type LayoutChangeEvent, View } from 'react-native'
 import Animated, {
   useAnimatedStyle,
@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { LoginScreen } from '@/features/auth/screens/login'
 import { HomeScreen } from '@/features/dashboard/screens/home'
-import { ProfileScreen } from '@/features/users/screens/profile'
+import { UsersListScreen } from '@/features/users/screens/users-list'
 import { useAppTheme } from '@/theme/provider'
 import { TabBarButton } from './components/tab-bar-button'
 
@@ -39,6 +39,13 @@ function MyTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     }
   })
 
+  useEffect(() => {
+    tabPositionX.value = withSpring(state.index * buttonWidth, {
+      damping: 60,
+      stiffness: 500,
+    })
+  }, [state.index, buttonWidth, tabPositionX])
+
   const icon = {
     index: (props: LucideProps) => <HomeIcon {...props} />,
     users: (props: LucideProps) => <UsersIcon {...props} />,
@@ -58,10 +65,8 @@ function MyTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         transform: [{ translateX: '-50%' }],
         borderRadius: 48,
         paddingVertical: 12,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
+        borderWidth: 1,
+        borderColor: colors.border,
         width: 'auto',
       }}
     >
@@ -99,10 +104,6 @@ function MyTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             : labelText
 
         const onPress = () => {
-          tabPositionX.value = withSpring(index * buttonWidth, {
-            damping: 60,
-            stiffness: 500,
-          })
           const event = navigation.emit({
             type: 'tabPress',
             target: route.key,
@@ -153,7 +154,7 @@ export function MyTabs() {
       />
       <Tab.Screen
         name="users"
-        component={ProfileScreen}
+        component={UsersListScreen}
         options={{ title: 'Usuários' }}
       />
     </Tab.Navigator>

@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native'
 import { useAppTheme } from '@/theme/provider'
 
 export function ProfileCard() {
-  const { colors, radius, spacing, shadows, getLetterSpacing, toggleTheme } =
+  const { colors, radius, spacing, getLetterSpacing, toggleTheme } =
     useAppTheme()
 
   return (
@@ -20,7 +20,6 @@ export function ProfileCard() {
           borderWidth: 1,
           borderRadius: radius.lg,
           padding: spacing.base * 4,
-          ...shadows.md,
         }}
       >
         <Text
