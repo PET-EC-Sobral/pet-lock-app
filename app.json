@@ -25,6 +25,61 @@
     },
     "web": {
       "favicon": "./src/assets/favicon.png"
-    }
+    },
+    "plugins": [
+      [
+        "expo-font",
+        {
+          "fonts": [
+            {
+              "fontFamily": "Clash Display",
+              "fontDefinitions": [
+                {
+                  "path": "./src/assets/fonts/clash-display/ClashDisplay-Regular.otf",
+                  "weight": 400
+                },
+                {
+                  "path": "./src/assets/fonts/clash-display/ClashDisplay-Medium.otf",
+                  "weight": 500
+                },
+                {
+                  "path": "./src/assets/fonts/clash-display/ClashDisplay-Semibold.otf",
+                  "weight": 600
+                },
+                {
+                  "path": "./src/assets/fonts/clash-display/ClashDisplay-Bold.otf",
+                  "weight": 700
+                }
+              ]
+            }
+          ],
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Clash Display",
+                "fontDefinitions": [
+                  {
+                    "path": "./src/assets/fonts/clash-display/ClashDisplay-Regular.otf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "./src/assets/fonts/clash-display/ClashDisplay-Medium.otf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "./src/assets/fonts/clash-display/ClashDisplay-Semibold.otf",
+                    "weight": 600
+                  },
+                  {
+                    "path": "./src/assets/fonts/clash-display/ClashDisplay-Bold.otf",
+                    "weight": 700
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    ]
   }
 }
