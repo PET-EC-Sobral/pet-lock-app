@@ -60,7 +60,7 @@ function MyTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         backgroundColor: colors.background,
         justifyContent: 'space-between',
         alignItems: 'center',
-        bottom: 50,
+        bottom: 32,
         left: '50%',
         transform: [{ translateX: '-50%' }],
         borderRadius: 48,
@@ -146,7 +146,10 @@ const Tab = createBottomTabNavigator()
 
 export function MyTabs() {
   return (
-    <Tab.Navigator tabBar={(props) => <MyTabBar {...props} />}>
+    <Tab.Navigator
+      tabBar={(props) => <MyTabBar {...props} />}
+      screenOptions={{ headerShown: false }}
+    >
       <Tab.Screen
         name="index"
         component={HomeScreen}
