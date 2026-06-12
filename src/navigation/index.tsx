@@ -8,6 +8,7 @@ import {
   History,
   HomeIcon,
   type LucideProps,
+  Settings as SettingsIcon,
   UsersIcon,
 } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
@@ -26,6 +27,7 @@ import { EnrollRfidScreen } from '@/features/credentials/screens/enroll-rfid'
 import { HomeScreen } from '@/features/dashboard/screens/home'
 import { HistoryListScreen } from '@/features/history/screens/history-list'
 import { LockConnectionScreen } from '@/features/locks/screens/lock-connection'
+import { SettingsScreen } from '@/features/settings/screens/settings'
 import { UsersListScreen } from '@/features/users/screens/users-list'
 import { useAppTheme } from '@/theme/provider'
 import { TabBarButton } from './components/tab-bar-button'
@@ -62,6 +64,7 @@ function MyTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     index: (props: LucideProps) => <HomeIcon {...props} />,
     users: (props: LucideProps) => <UsersIcon {...props} />,
     history: (props: LucideProps) => <History {...props} />,
+    settings: (props: LucideProps) => <SettingsIcon {...props} />,
   }
 
   return (
@@ -177,6 +180,11 @@ export function MyTabs() {
         name="history"
         component={HistoryListScreen}
         options={{ title: 'Histórico' }}
+      />
+      <Tab.Screen
+        name="settings"
+        component={SettingsScreen}
+        options={{ title: 'Config.' }}
       />
     </Tab.Navigator>
   )

@@ -50,14 +50,13 @@ export function TabBarButton({
       top,
     }
   })
-
   return (
     <PlatformPressable
       style={{
         justifyContent: 'center',
         alignItems: 'center',
         gap: 1,
-        width: 96,
+        width: 84,
       }}
       {...rest}
     >
