@@ -20,6 +20,7 @@ import Animated, {
 import { ForgotPasswordScreen } from '@/features/auth/screens/forgot-password'
 import { LoginScreen } from '@/features/auth/screens/login'
 import { SplashScreen } from '@/features/auth/screens/splash'
+import { PendingCommandsScreen } from '@/features/commands/screens/pending-commands'
 import { EnrollFingerprintScreen } from '@/features/credentials/screens/enroll-fingerprint'
 import { EnrollRfidScreen } from '@/features/credentials/screens/enroll-rfid'
 import { HomeScreen } from '@/features/dashboard/screens/home'
@@ -198,6 +199,7 @@ export function RootNavigator() {
         name="EnrollFingerprint"
         component={EnrollFingerprintScreen}
       />
+      <Stack.Screen name="PendingCommands" component={PendingCommandsScreen} />
       <Stack.Screen name="Main" component={MyTabs} />
     </Stack.Navigator>
   )

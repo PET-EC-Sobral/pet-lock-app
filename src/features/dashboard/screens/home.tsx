@@ -3,6 +3,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import {
   ArrowRight,
   Bluetooth,
+  Clock,
   CreditCard,
   FileText,
   Fingerprint,
@@ -432,93 +433,132 @@ export function HomeScreen() {
           Atalhos Rápidos
         </Text>
 
-        <View className="flex-row gap-3 mb-6">
-          {/* Scan button shortcut */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('LockConnection')}
-            style={{
-              flex: 1,
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1,
-              borderRadius: radius.sm,
-              padding: 12,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Bluetooth size={20} color={colors.foreground} />
-            <Text
+        <View style={{ gap: 12, marginBottom: 24 }}>
+          {/* Row 1 */}
+          <View className="flex-row gap-3">
+            {/* Scan button shortcut */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('LockConnection')}
               style={{
-                fontFamily: 'DMSans_500Medium',
-                color: colors.foreground,
-                fontSize: 12,
-                marginTop: 6,
-                textAlign: 'center',
+                flex: 1,
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: radius.sm,
+                padding: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                ...shadows,
               }}
             >
-              BLE Fechadura
-            </Text>
-          </TouchableOpacity>
+              <Bluetooth size={20} color={colors.foreground} />
+              <Text
+                style={{
+                  fontFamily: 'DMSans_500Medium',
+                  color: colors.foreground,
+                  fontSize: 12,
+                  marginTop: 6,
+                  textAlign: 'center',
+                }}
+              >
+                BLE Fechadura
+              </Text>
+            </TouchableOpacity>
 
-          {/* Users list shortcut */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('users')}
-            style={{
-              flex: 1,
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1,
-              borderRadius: radius.sm,
-              padding: 12,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Users size={20} color={colors.foreground} />
-            <Text
+            {/* Users list shortcut */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('users')}
               style={{
-                fontFamily: 'DMSans_500Medium',
-                color: colors.foreground,
-                fontSize: 12,
-                marginTop: 6,
-                textAlign: 'center',
+                flex: 1,
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: radius.sm,
+                padding: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                ...shadows,
               }}
             >
-              Gerenciar Usuários
-            </Text>
-          </TouchableOpacity>
+              <Users size={20} color={colors.foreground} />
+              <Text
+                style={{
+                  fontFamily: 'DMSans_500Medium',
+                  color: colors.foreground,
+                  fontSize: 12,
+                  marginTop: 6,
+                  textAlign: 'center',
+                }}
+              >
+                Gerenciar Usuários
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-          {/* History shortcut */}
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => navigation.navigate('history')}
-            style={{
-              flex: 1,
-              backgroundColor: colors.card,
-              borderColor: colors.border,
-              borderWidth: 1,
-              borderRadius: radius.sm,
-              padding: 12,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <FileText size={20} color={colors.foreground} />
-            <Text
+          {/* Row 2 */}
+          <View className="flex-row gap-3">
+            {/* Pending commands shortcut */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('PendingCommands')}
               style={{
-                fontFamily: 'DMSans_500Medium',
-                color: colors.foreground,
-                fontSize: 12,
-                marginTop: 6,
-                textAlign: 'center',
+                flex: 1,
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: radius.sm,
+                padding: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                ...shadows,
               }}
             >
-              Logs Acesso
-            </Text>
-          </TouchableOpacity>
+              <Clock size={20} color={colors.foreground} />
+              <Text
+                style={{
+                  fontFamily: 'DMSans_500Medium',
+                  color: colors.foreground,
+                  fontSize: 12,
+                  marginTop: 6,
+                  textAlign: 'center',
+                }}
+              >
+                Comandos Pendentes
+              </Text>
+            </TouchableOpacity>
+
+            {/* History shortcut */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => navigation.navigate('history')}
+              style={{
+                flex: 1,
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderWidth: 1,
+                borderRadius: radius.sm,
+                padding: 14,
+                alignItems: 'center',
+                justifyContent: 'center',
+                ...shadows,
+              }}
+            >
+              <FileText size={20} color={colors.foreground} />
+              <Text
+                style={{
+                  fontFamily: 'DMSans_500Medium',
+                  color: colors.foreground,
+                  fontSize: 12,
+                  marginTop: 6,
+                  textAlign: 'center',
+                }}
+              >
+                Logs Acesso
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Recent Access logs */}
