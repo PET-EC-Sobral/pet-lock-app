@@ -20,6 +20,8 @@ import Animated, {
 import { ForgotPasswordScreen } from '@/features/auth/screens/forgot-password'
 import { LoginScreen } from '@/features/auth/screens/login'
 import { SplashScreen } from '@/features/auth/screens/splash'
+import { EnrollFingerprintScreen } from '@/features/credentials/screens/enroll-fingerprint'
+import { EnrollRfidScreen } from '@/features/credentials/screens/enroll-rfid'
 import { HomeScreen } from '@/features/dashboard/screens/home'
 import { HistoryListScreen } from '@/features/history/screens/history-list'
 import { LockConnectionScreen } from '@/features/locks/screens/lock-connection'
@@ -191,6 +193,11 @@ export function RootNavigator() {
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
       <Stack.Screen name="LockConnection" component={LockConnectionScreen} />
+      <Stack.Screen name="EnrollRfid" component={EnrollRfidScreen} />
+      <Stack.Screen
+        name="EnrollFingerprint"
+        component={EnrollFingerprintScreen}
+      />
       <Stack.Screen name="Main" component={MyTabs} />
     </Stack.Navigator>
   )

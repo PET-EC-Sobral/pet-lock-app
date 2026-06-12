@@ -1,3 +1,5 @@
+import { useNavigation } from '@react-navigation/native'
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import {
   Calendar,
   CreditCard,
@@ -9,14 +11,7 @@ import {
   UserMinus,
   X,
 } from 'lucide-react-native'
-import {
-  Alert,
-  Modal,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native'
+import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native'
 import { Button } from '@/components/ui/button'
 import { useAppTheme } from '@/theme/provider'
 import { FINGERPRINT_MAP } from '../constants'
@@ -42,6 +37,8 @@ export function UserDetailModal({
   onDelete,
 }: UserDetailModalProps) {
   const { colors, radius } = useAppTheme()
+  // biome-ignore lint/suspicious/noExplicitAny: navigation type
+  const navigation = useNavigation<NativeStackNavigationProp<any>>()
 
   if (!user) return null
 
@@ -276,12 +273,13 @@ export function UserDetailModal({
                       paddingVertical: 6,
                       borderRadius: radius.sm,
                     }}
-                    onPress={() =>
-                      Alert.alert(
-                        'Cadastro Presencial',
-                        'Conecte-se à fechadura por BLE para cadastrar o cartão RFID.',
-                      )
-                    }
+                    onPress={() => {
+                      onClose()
+                      navigation.navigate('EnrollRfid', {
+                        userId: user.id,
+                        userName: user.name,
+                      })
+                    }}
                   >
                     <Text
                       style={{
@@ -340,12 +338,13 @@ export function UserDetailModal({
                       paddingVertical: 6,
                       borderRadius: radius.sm,
                     }}
-                    onPress={() =>
-                      Alert.alert(
-                        'Cadastro Presencial',
-                        'Conecte-se à fechadura por BLE para cadastrar a biometria.',
-                      )
-                    }
+                    onPress={() => {
+                      onClose()
+                      navigation.navigate('EnrollFingerprint', {
+                        userId: user.id,
+                        userName: user.name,
+                      })
+                    }}
                   >
                     <Text
                       style={{
