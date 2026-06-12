@@ -22,6 +22,7 @@ import { LoginScreen } from '@/features/auth/screens/login'
 import { SplashScreen } from '@/features/auth/screens/splash'
 import { HomeScreen } from '@/features/dashboard/screens/home'
 import { HistoryListScreen } from '@/features/history/screens/history-list'
+import { LockConnectionScreen } from '@/features/locks/screens/lock-connection'
 import { UsersListScreen } from '@/features/users/screens/users-list'
 import { useAppTheme } from '@/theme/provider'
 import { TabBarButton } from './components/tab-bar-button'
@@ -189,6 +190,7 @@ export function RootNavigator() {
       <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
+      <Stack.Screen name="LockConnection" component={LockConnectionScreen} />
       <Stack.Screen name="Main" component={MyTabs} />
     </Stack.Navigator>
   )

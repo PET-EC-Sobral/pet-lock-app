@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useLockConnection } from '@/features/locks/context/lock-connection-context'
 import { useAppTheme } from '@/theme/provider'
 import { CREDENTIAL_OPTIONS } from '../constants'
 
@@ -56,6 +57,9 @@ export function CreateUserModal({
     name: string
   } | null>(null)
 
+  const { connectionStatus, sendEnrollCommand, enrollStep, enrollProgress } =
+    useLockConnection()
+
   // Reset state when modal is opened
   useEffect(() => {
     if (visible) {
@@ -70,74 +74,133 @@ export function CreateUserModal({
     }
   }, [visible])
 
-  const runBleSimulation = () => {
+  // Sync with physical BLE enrollment events from ESP32
+  useEffect(() => {
+    if (connectionStatus === 'connected' && wizardStep === 3) {
+      setBleProgress(enrollProgress)
+
+      if (enrollStep === 'place_finger_1') {
+        setBleStatus('Sensor Ativo: Coloque o dedo no sensor (Leitura 1)...')
+      } else if (enrollStep === 'place_finger_2') {
+        setBleStatus(
+          'Leitura 1 concluída. Remova e recoloque o dedo (Leitura 2)...',
+        )
+      } else if (enrollStep === 'wait_card') {
+        setBleStatus('Leitor Ativo: Aproxime o cartão RFID da fechadura...')
+      } else if (enrollStep === 'success') {
+        setBleStatus('Credenciais gravadas via BLE com sucesso!')
+
+        if (newUserCredChoice === 'rfid') {
+          setRegisteredRfid('E9:D8:C7:B6')
+        } else if (newUserCredChoice === 'digital') {
+          setRegisteredFinger({ index: 8, name: 'Indicador Direito' })
+        } else {
+          setRegisteredRfid('D1:A2:B3:C4')
+          setRegisteredFinger({ index: 5, name: 'Polegar Direito' })
+        }
+
+        const timer = setTimeout(() => {
+          setWizardStep(4)
+        }, 1200)
+        return () => clearTimeout(timer)
+      }
+    }
+  }, [
+    enrollStep,
+    enrollProgress,
+    connectionStatus,
+    wizardStep,
+    newUserCredChoice,
+  ])
+
+  const runBleSimulation = async () => {
     setWizardStep(3)
     setBleProgress(0)
 
-    if (newUserCredChoice === 'rfid') {
-      setBleStatus('Aguardando aproximação do cartão...')
-      let progress = 0
-      const interval = setInterval(() => {
-        progress += 20
-        setBleProgress(progress)
-        if (progress === 40) {
-          setBleStatus('Cartão detectado! Lendo UID...')
-        }
-        if (progress >= 100) {
-          clearInterval(interval)
-          setRegisteredRfid('E9:D8:C7:B6')
-          setBleStatus('RFID lido com sucesso!')
-          setTimeout(() => {
-            setWizardStep(4) // Review screen
-          }, 600)
-        }
-      }, 500)
-    } else if (newUserCredChoice === 'digital') {
-      setBleStatus('Posicione o dedo no sensor do ESP32...')
-      let progress = 0
-      const interval = setInterval(() => {
-        progress += 25
-        setBleProgress(progress)
-        if (progress === 25)
-          setBleStatus('Capturando primeira leitura (25%)...')
-        if (progress === 50)
-          setBleStatus('Retire o dedo e coloque novamente (50%)...')
-        if (progress === 75) setBleStatus('Capturando segunda leitura (75%)...')
-        if (progress >= 100) {
-          clearInterval(interval)
-          setRegisteredFinger({ index: 7, name: 'Médio Direito' })
-          setBleStatus('Digital capturada com sucesso!')
-          setTimeout(() => {
-            setWizardStep(4) // Review screen
-          }, 600)
-        }
-      }, 600)
+    if (connectionStatus === 'connected') {
+      setBleStatus('Estabelecendo canal BLE seguro...')
+      await new Promise((resolve) => setTimeout(resolve, 800))
+
+      if (newUserCredChoice === 'rfid') {
+        await sendEnrollCommand(99, 'rfid', newUserName)
+      } else if (newUserCredChoice === 'digital') {
+        await sendEnrollCommand(99, 'finger', newUserName, 8)
+      } else {
+        // Sequenced enrollment
+        setBleStatus('Etapa 1: Gravando RFID...')
+        await sendEnrollCommand(99, 'rfid', newUserName)
+        await new Promise((resolve) => setTimeout(resolve, 1000))
+        setBleStatus('Etapa 2: Gravando Digital...')
+        await sendEnrollCommand(99, 'finger', newUserName, 5)
+      }
     } else {
-      // Both RFID and digital (sequenced simulation)
-      setBleStatus('Etapa 1: Aproxime o cartão RFID...')
-      let progress = 0
-      const interval = setInterval(() => {
-        progress += 10
-        setBleProgress(progress * 2) // scale appropriately
-        if (progress === 30) {
-          setBleStatus('Cartão RFID detectado!')
-          setRegisteredRfid('D1:A2:B3:C4')
-        }
-        if (progress === 50) {
-          setBleStatus('Etapa 2: Insira a digital no sensor...')
-        }
-        if (progress === 80) {
-          setBleStatus('Capturando digital (80%)...')
-        }
-        if (progress >= 100) {
-          clearInterval(interval)
-          setRegisteredFinger({ index: 5, name: 'Polegar Direito' })
-          setBleStatus('Todas as credenciais gravadas via BLE!')
-          setTimeout(() => {
-            setWizardStep(4)
-          }, 600)
-        }
-      }, 400)
+      // Offline fallback simulation
+      if (newUserCredChoice === 'rfid') {
+        setBleStatus('Aguardando aproximação do cartão...')
+        let progress = 0
+        const interval = setInterval(() => {
+          progress += 20
+          setBleProgress(progress)
+          if (progress === 40) {
+            setBleStatus('Cartão detectado! Lendo UID...')
+          }
+          if (progress >= 100) {
+            clearInterval(interval)
+            setRegisteredRfid('E9:D8:C7:B6')
+            setBleStatus('RFID lido com sucesso!')
+            setTimeout(() => {
+              setWizardStep(4) // Review screen
+            }, 600)
+          }
+        }, 500)
+      } else if (newUserCredChoice === 'digital') {
+        setBleStatus('Posicione o dedo no sensor do ESP32...')
+        let progress = 0
+        const interval = setInterval(() => {
+          progress += 25
+          setBleProgress(progress)
+          if (progress === 25)
+            setBleStatus('Capturando primeira leitura (25%)...')
+          if (progress === 50)
+            setBleStatus('Retire o dedo e coloque novamente (50%)...')
+          if (progress === 75)
+            setBleStatus('Capturando segunda leitura (75%)...')
+          if (progress >= 100) {
+            clearInterval(interval)
+            setRegisteredFinger({ index: 7, name: 'Médio Direito' })
+            setBleStatus('Digital capturada com sucesso!')
+            setTimeout(() => {
+              setWizardStep(4) // Review screen
+            }, 600)
+          }
+        }, 600)
+      } else {
+        // Both RFID and digital (sequenced simulation)
+        setBleStatus('Etapa 1: Aproxime o cartão RFID...')
+        let progress = 0
+        const interval = setInterval(() => {
+          progress += 10
+          setBleProgress(progress * 2) // scale appropriately
+          if (progress === 30) {
+            setBleStatus('Cartão RFID detectado!')
+            setRegisteredRfid('D1:A2:B3:C4')
+          }
+          if (progress === 50) {
+            setBleStatus('Etapa 2: Insira a digital no sensor...')
+          }
+          if (progress === 80) {
+            setBleStatus('Capturando digital (80%)...')
+          }
+          if (progress >= 100) {
+            clearInterval(interval)
+            setRegisteredFinger({ index: 5, name: 'Polegar Direito' })
+            setBleStatus('Todas as credenciais gravadas via BLE!')
+            setTimeout(() => {
+              setWizardStep(4)
+            }, 600)
+          }
+        }, 400)
+      }
     }
   }
 
