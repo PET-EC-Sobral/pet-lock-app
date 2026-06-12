@@ -55,7 +55,10 @@ export function LoginScreen() {
   }
 
   const forgotPasswordLink = (
-    <TouchableOpacity activeOpacity={0.7}>
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={() => navigation.navigate('ForgotPassword')}
+    >
       <Text
         style={{
           fontFamily: 'DMSans_500Medium',

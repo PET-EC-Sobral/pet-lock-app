@@ -17,6 +17,7 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated'
+import { ForgotPasswordScreen } from '@/features/auth/screens/forgot-password'
 import { LoginScreen } from '@/features/auth/screens/login'
 import { SplashScreen } from '@/features/auth/screens/splash'
 import { HomeScreen } from '@/features/dashboard/screens/home'
@@ -187,6 +188,7 @@ export function RootNavigator() {
     >
       <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
+      <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
       <Stack.Screen name="Main" component={MyTabs} />
     </Stack.Navigator>
   )
