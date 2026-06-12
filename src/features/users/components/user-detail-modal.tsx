@@ -129,7 +129,7 @@ export function UserDetailModal({
                 backgroundColor: colors.card,
                 borderColor: colors.border,
                 borderWidth: 1,
-                borderRadius: radius.base,
+                borderRadius: radius.sm,
                 padding: 16,
                 marginBottom: 16,
               }}
@@ -146,7 +146,7 @@ export function UserDetailModal({
               </Text>
 
               {/* Email row */}
-              <View className="flex-row items-center mb-3">
+              <View className="flex-row items-center mb-3 gap-2">
                 <Mail
                   size={16}
                   color={colors.mutedForeground}
@@ -175,7 +175,7 @@ export function UserDetailModal({
               </View>
 
               {/* Created At row */}
-              <View className="flex-row items-center">
+              <View className="flex-row items-center gap-2">
                 <Calendar
                   size={16}
                   color={colors.mutedForeground}
@@ -210,7 +210,7 @@ export function UserDetailModal({
                 backgroundColor: colors.card,
                 borderColor: colors.border,
                 borderWidth: 1,
-                borderRadius: radius.base,
+                borderRadius: radius.sm,
                 padding: 16,
                 marginBottom: 16,
               }}
@@ -236,7 +236,7 @@ export function UserDetailModal({
                 }}
                 className="flex-row items-center justify-between"
               >
-                <View className="flex-row items-center">
+                <View className="flex-row items-center gap-2">
                   <CreditCard
                     size={18}
                     color={
@@ -298,7 +298,7 @@ export function UserDetailModal({
 
               {/* Fingerprint Section */}
               <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center">
+                <View className="flex-row items-center gap-2">
                   <Fingerprint
                     size={18}
                     color={

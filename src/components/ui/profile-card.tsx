@@ -48,7 +48,7 @@ export function ProfileCard() {
           onPress={toggleTheme}
           style={{
             backgroundColor: colors.primary,
-            borderRadius: radius.md,
+            borderRadius: radius.sm,
             paddingVertical: spacing.base * 3,
             paddingHorizontal: spacing.base * 4,
             alignSelf: 'flex-start',

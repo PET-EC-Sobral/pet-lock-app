@@ -1,5 +1,6 @@
+import { type RouteProp, useRoute } from '@react-navigation/native'
 import { AlertCircle, Plus, Search, X } from 'lucide-react-native'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   FlatList,
@@ -21,6 +22,7 @@ import type { FilterType, User } from '../types'
 
 export function UsersListScreen() {
   const { colors, radius, getLetterSpacing } = useAppTheme()
+  const route = useRoute<RouteProp<{ params: { userId?: string } }, 'params'>>()
 
   // State
   const [users, setUsers] = useState<User[]>(INITIAL_USERS)
@@ -32,6 +34,17 @@ export function UsersListScreen() {
   const [isDetailVisible, setIsDetailVisible] = useState(false)
   const [isEditVisible, setIsEditVisible] = useState(false)
   const [isCreateVisible, setIsCreateVisible] = useState(false)
+
+  // Auto-open detail if userId is passed in route params
+  useEffect(() => {
+    if (route.params?.userId) {
+      const targetUser = users.find((u) => u.id === route.params.userId)
+      if (targetUser) {
+        setSelectedUser(targetUser)
+        setIsDetailVisible(true)
+      }
+    }
+  }, [route.params?.userId, users])
 
   // Filtering Logic
   const filteredUsers = useMemo(() => {

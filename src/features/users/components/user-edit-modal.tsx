@@ -57,7 +57,7 @@ export function UserEditModal({
         <View
           style={{
             backgroundColor: colors.background,
-            borderRadius: radius.base,
+            borderRadius: radius.sm,
             padding: 24,
             borderWidth: 1,
             borderColor: colors.border,

@@ -4,7 +4,12 @@ import {
 } from '@react-navigation/bottom-tabs'
 import { useLinkBuilder } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
-import { HomeIcon, type LucideProps, UsersIcon } from 'lucide-react-native'
+import {
+  History,
+  HomeIcon,
+  type LucideProps,
+  UsersIcon,
+} from 'lucide-react-native'
 import { useEffect, useState } from 'react'
 import { type LayoutChangeEvent, View } from 'react-native'
 import Animated, {
@@ -13,7 +18,9 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated'
 import { LoginScreen } from '@/features/auth/screens/login'
+import { SplashScreen } from '@/features/auth/screens/splash'
 import { HomeScreen } from '@/features/dashboard/screens/home'
+import { HistoryListScreen } from '@/features/history/screens/history-list'
 import { UsersListScreen } from '@/features/users/screens/users-list'
 import { useAppTheme } from '@/theme/provider'
 import { TabBarButton } from './components/tab-bar-button'
@@ -49,6 +56,7 @@ function MyTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const icon = {
     index: (props: LucideProps) => <HomeIcon {...props} />,
     users: (props: LucideProps) => <UsersIcon {...props} />,
+    history: (props: LucideProps) => <History {...props} />,
   }
 
   return (
@@ -160,6 +168,11 @@ export function MyTabs() {
         component={UsersListScreen}
         options={{ title: 'Usuários' }}
       />
+      <Tab.Screen
+        name="history"
+        component={HistoryListScreen}
+        options={{ title: 'Histórico' }}
+      />
     </Tab.Navigator>
   )
 }
@@ -169,9 +182,10 @@ const Stack = createNativeStackNavigator()
 export function RootNavigator() {
   return (
     <Stack.Navigator
-      initialRouteName="Login"
+      initialRouteName="Splash"
       screenOptions={{ headerShown: false }}
     >
+      <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="Login" component={LoginScreen} />
       <Stack.Screen name="Main" component={MyTabs} />
     </Stack.Navigator>

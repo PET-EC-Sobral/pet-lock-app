@@ -177,7 +177,7 @@ export function CreateUserModal({
               borderBottomColor: colors.border,
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'between',
+              justifyContent: 'space-between',
             }}
           >
             <View>
@@ -298,7 +298,7 @@ export function CreateUserModal({
                         style={{
                           borderColor: isSel ? colors.primary : colors.border,
                           borderWidth: 1.5,
-                          borderRadius: radius.base,
+                          borderRadius: radius.sm,
                           padding: 16,
                           backgroundColor: isSel
                             ? `${colors.primary}08`
@@ -361,7 +361,7 @@ export function CreateUserModal({
                   backgroundColor: colors.card,
                   borderColor: colors.border,
                   borderWidth: 1,
-                  borderRadius: radius.base,
+                  borderRadius: radius.sm,
                   padding: 32,
                   alignItems: 'center',
                   width: '100%',
@@ -460,7 +460,7 @@ export function CreateUserModal({
                     backgroundColor: colors.card,
                     borderColor: colors.border,
                     borderWidth: 1,
-                    borderRadius: radius.base,
+                    borderRadius: radius.sm,
                     padding: 16,
                     gap: 12,
                   }}
