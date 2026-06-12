@@ -27,6 +27,7 @@ import { EnrollRfidScreen } from '@/features/credentials/screens/enroll-rfid'
 import { HomeScreen } from '@/features/dashboard/screens/home'
 import { HistoryListScreen } from '@/features/history/screens/history-list'
 import { LockConnectionScreen } from '@/features/locks/screens/lock-connection'
+import { AdminsManagementScreen } from '@/features/settings/screens/admins-management'
 import { SettingsScreen } from '@/features/settings/screens/settings'
 import { UsersListScreen } from '@/features/users/screens/users-list'
 import { useAppTheme } from '@/theme/provider'
@@ -208,6 +209,10 @@ export function RootNavigator() {
         component={EnrollFingerprintScreen}
       />
       <Stack.Screen name="PendingCommands" component={PendingCommandsScreen} />
+      <Stack.Screen
+        name="AdminsManagement"
+        component={AdminsManagementScreen}
+      />
       <Stack.Screen name="Main" component={MyTabs} />
     </Stack.Navigator>
   )

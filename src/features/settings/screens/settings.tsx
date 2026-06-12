@@ -357,12 +357,7 @@ export function SettingsScreen() {
           {/* Manage Administrators row */}
           <TouchableOpacity
             activeOpacity={0.7}
-            onPress={() => {
-              Alert.alert(
-                'Gestão de Administradores',
-                'A visualização e convites de novos administradores requer integração com regras IAM do Supabase.',
-              )
-            }}
+            onPress={() => navigation.navigate('AdminsManagement')}
             style={{
               paddingHorizontal: 16,
               paddingVertical: 14,
