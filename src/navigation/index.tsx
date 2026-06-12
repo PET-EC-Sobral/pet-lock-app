@@ -29,6 +29,7 @@ import { HistoryListScreen } from '@/features/history/screens/history-list'
 import { LockConnectionScreen } from '@/features/locks/screens/lock-connection'
 import { AdminsManagementScreen } from '@/features/settings/screens/admins-management'
 import { SettingsScreen } from '@/features/settings/screens/settings'
+import { TechnicalLogsScreen } from '@/features/settings/screens/technical-logs'
 import { UsersListScreen } from '@/features/users/screens/users-list'
 import { useAppTheme } from '@/theme/provider'
 import { TabBarButton } from './components/tab-bar-button'
@@ -213,6 +214,7 @@ export function RootNavigator() {
         name="AdminsManagement"
         component={AdminsManagementScreen}
       />
+      <Stack.Screen name="TechnicalLogs" component={TechnicalLogsScreen} />
       <Stack.Screen name="Main" component={MyTabs} />
     </Stack.Navigator>
   )

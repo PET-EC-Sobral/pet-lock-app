@@ -398,12 +398,7 @@ export function SettingsScreen() {
           {/* Technical audit logs row */}
           <TouchableOpacity
             activeOpacity={0.7}
-            onPress={() => {
-              Alert.alert(
-                'Logs Técnicos e Auditoria',
-                'Visualizar registros de comandos locais, logs do microcontrolador e alterações do Supabase.',
-              )
-            }}
+            onPress={() => navigation.navigate('TechnicalLogs')}
             style={{
               paddingHorizontal: 16,
               paddingVertical: 14,
