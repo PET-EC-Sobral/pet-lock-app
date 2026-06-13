@@ -13,9 +13,10 @@ import {
   UserX,
   WifiOff,
 } from 'lucide-react-native'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { supabase } from '@/services/supabase'
 import { useAppTheme } from '@/theme/provider'
 
 export type CommandType =
@@ -43,85 +44,89 @@ export interface PendingCommand {
   errorDetails?: string
 }
 
-const INITIAL_COMMANDS: PendingCommand[] = [
-  {
-    id: 'CMD-104',
-    type: 'revoke_rfid',
-    targetName: 'Carla Costa',
-    targetId: 'USR-003',
-    status: 'pending',
-    createdAt: 'Hoje, 14:10',
-    details: 'Revogar cartão RFID UID: E5:F6:G7:H8',
-  },
-  {
-    id: 'CMD-103',
-    type: 'block_user',
-    targetName: 'Bruno Souza',
-    targetId: 'USR-002',
-    status: 'sent',
-    createdAt: 'Hoje, 11:20',
-    details: 'Bloquear acesso do usuário no banco local da fechadura',
-  },
-  {
-    id: 'CMD-102',
-    type: 'clear_local_data',
-    targetName: 'Módulo ESP32',
-    targetId: 'WIPE-LOCAL',
-    status: 'failed',
-    createdAt: 'Ontem, 18:30',
-    details: 'Limpar cache de logs locais offline',
-    errorDetails: 'Fechadura indisponível / Timeout na resposta BLE',
-  },
-  {
-    id: 'CMD-101',
-    type: 'revoke_finger',
-    targetName: 'Ana Silva',
-    targetId: 'USR-001',
-    status: 'applied',
-    createdAt: 'Ontem, 09:15',
-    details: 'Revogar digital index #5 (Polegar Direito)',
-  },
-  {
-    id: 'CMD-100',
-    type: 'sync_credentials',
-    targetName: 'Banco de Dados',
-    targetId: 'SYNC-ALL',
-    status: 'expired',
-    createdAt: '08 Jun, 08:00',
-    details: 'Sincronização forçada de credenciais offline',
-  },
-]
-
 export function PendingCommandsScreen() {
   const { colors, radius, shadows } = useAppTheme()
   // biome-ignore lint/suspicious/noExplicitAny: standard navigation prop
   const navigation = useNavigation<NativeStackNavigationProp<any>>()
-  const [commands, setCommands] = useState<PendingCommand[]>(INITIAL_COMMANDS)
+  const [commands, setCommands] = useState<PendingCommand[]>([])
+  const [_isLoading, setIsLoading] = useState(false)
 
   const handleGoBack = () => {
     navigation.goBack()
   }
+
+  const fetchCommands = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from('pending_commands')
+        .select(`
+          id,
+          type,
+          status,
+          details,
+          error_details,
+          created_at,
+          target_user_id,
+          lock_users ( name )
+        `)
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+
+      if (data) {
+        const mapped = data.map((cmd: any) => ({
+          id: cmd.id,
+          type: cmd.type,
+          targetName: cmd.lock_users?.name || 'Módulo ESP32',
+          targetId: cmd.target_user_id || 'SYSTEM',
+          status: cmd.status,
+          createdAt: cmd.created_at
+            ? new Date(cmd.created_at).toLocaleString('pt-BR')
+            : 'N/A',
+          details: cmd.details || '',
+          errorDetails: cmd.error_details || undefined,
+        }))
+        setCommands(mapped)
+      }
+    } catch (err: any) {
+      console.error('Error fetching commands:', err)
+      Alert.alert('Erro', 'Não foi possível carregar a fila de comandos.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchCommands()
+  }, [fetchCommands])
 
   // Count stats
   const pendingCount = commands.filter((c) => c.status === 'pending').length
   const sentCount = commands.filter((c) => c.status === 'sent').length
   const failedCount = commands.filter((c) => c.status === 'failed').length
 
-  const handleResend = (id: string) => {
-    setCommands((prev) =>
-      prev.map((cmd) =>
-        cmd.id === id
-          ? { ...cmd, status: 'sent', errorDetails: undefined }
-          : cmd,
-      ),
-    )
-    Alert.alert(
-      'Comando Reenviado',
-      'O comando foi movido de volta para a fila de envio.',
-    )
+  const handleResend = async (id: string) => {
+    try {
+      const { error } = await supabase
+        .from('pending_commands')
+        .update({ status: 'pending', error_details: null })
+        .eq('id', id)
+
+      if (error) throw error
+
+      Alert.alert(
+        'Comando Reenviado',
+        'O comando foi movido de volta para a fila de envio.',
+      )
+      fetchCommands()
+    } catch (err: any) {
+      console.error('Error resending command:', err)
+      Alert.alert('Erro', 'Não foi possível reenviar o comando.')
+    }
   }
 
-  const handleCancel = (id: string) => {
+  const handleCancel = async (id: string) => {
     Alert.alert(
       'Cancelar Comando',
       'Tem certeza de que deseja remover este comando da fila? Ele não será aplicado à fechadura.',
@@ -130,8 +135,20 @@ export function PendingCommandsScreen() {
         {
           text: 'Cancelar Comando',
           style: 'destructive',
-          onPress: () => {
-            setCommands((prev) => prev.filter((cmd) => cmd.id !== id))
+          onPress: async () => {
+            try {
+              const { error } = await supabase
+                .from('pending_commands')
+                .delete()
+                .eq('id', id)
+
+              if (error) throw error
+
+              fetchCommands()
+            } catch (err: any) {
+              console.error('Error cancelling command:', err)
+              Alert.alert('Erro', 'Não foi possível cancelar o comando.')
+            }
           },
         },
       ],

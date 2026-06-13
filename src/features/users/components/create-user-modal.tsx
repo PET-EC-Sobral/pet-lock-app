@@ -327,7 +327,9 @@ export function CreateUserModal({
 
           {/* STEP 2: ESCOLHA DE CREDENCIAIS */}
           {wizardStep === 2 && (
-            <View style={{ padding: 24, flex: 1, justifyContent: 'between' }}>
+            <View
+              style={{ padding: 24, flex: 1, justifyContent: 'space-between' }}
+            >
               <View>
                 <Text
                   style={{
@@ -495,7 +497,9 @@ export function CreateUserModal({
 
           {/* STEP 4: REVISÃO */}
           {wizardStep === 4 && (
-            <View style={{ padding: 24, flex: 1, justifyContent: 'between' }}>
+            <View
+              style={{ padding: 24, flex: 1, justifyContent: 'space-between' }}
+            >
               <View>
                 <Text
                   style={{

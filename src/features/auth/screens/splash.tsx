@@ -11,13 +11,16 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Logo } from '@/components/ui/logo'
 import { useAppTheme } from '@/theme/provider'
+import { useAuth } from '../context/auth-context'
 
 export function SplashScreen() {
   const { colors } = useAppTheme()
   // biome-ignore lint/suspicious/noExplicitAny: standard react-navigation typings
   const navigation = useNavigation<NativeStackNavigationProp<any>>()
+  const { session, adminProfile, isLoading: authLoading } = useAuth()
 
   const [loadingText, setLoadingText] = useState('Verificando sessão...')
+  const [animationDone, setAnimationDone] = useState(false)
 
   const logoOpacity = useSharedValue(0)
   const logoScale = useSharedValue(0.9)
@@ -50,10 +53,7 @@ export function SplashScreen() {
     }, 1200)
 
     const t3 = setTimeout(() => {
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'Login' }],
-      })
+      setAnimationDone(true)
     }, 2000)
 
     return () => {
@@ -61,7 +61,23 @@ export function SplashScreen() {
       clearTimeout(t2)
       clearTimeout(t3)
     }
-  }, [navigation, logoOpacity, logoScale, progressWidth])
+  }, [logoOpacity, logoScale, progressWidth])
+
+  useEffect(() => {
+    if (animationDone && !authLoading) {
+      if (session && adminProfile) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Main' }],
+        })
+      } else {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Login' }],
+        })
+      }
+    }
+  }, [animationDone, authLoading, session, adminProfile, navigation])
 
   const animatedLogoStyle = useAnimatedStyle(() => {
     return {

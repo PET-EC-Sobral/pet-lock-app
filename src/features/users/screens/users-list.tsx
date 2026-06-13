@@ -12,22 +12,27 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { CustomHeader } from '@/components/ui/custom-header'
 import { Input } from '@/components/ui/input'
+import { useAuth } from '@/features/auth/context/auth-context'
+import { logTechnicalEvent } from '@/services/logger'
+import { supabase } from '@/services/supabase'
 import { useAppTheme } from '@/theme/provider'
 import { CreateUserModal } from '../components/create-user-modal'
 import { UserCard } from '../components/user-card'
 import { UserDetailModal } from '../components/user-detail-modal'
 import { UserEditModal } from '../components/user-edit-modal'
-import { FILTER_TABS, INITIAL_USERS } from '../constants'
+import { FILTER_TABS } from '../constants'
 import type { FilterType, User } from '../types'
 
 export function UsersListScreen() {
   const { colors, radius, getLetterSpacing } = useAppTheme()
   const route = useRoute<RouteProp<{ params: { userId?: string } }, 'params'>>()
+  const { adminProfile } = useAuth()
 
   // State
-  const [users, setUsers] = useState<User[]>(INITIAL_USERS)
+  const [users, setUsers] = useState<User[]>([])
   const [searchText, setSearchText] = useState('')
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all')
+  const [isLoading, setIsLoading] = useState(false)
 
   // Modals Visibility and Selected User references
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
@@ -35,9 +40,85 @@ export function UsersListScreen() {
   const [isEditVisible, setIsEditVisible] = useState(false)
   const [isCreateVisible, setIsCreateVisible] = useState(false)
 
+  const fetchUsers = async () => {
+    setIsLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from('lock_users')
+        .select(`
+          id,
+          name,
+          email,
+          status,
+          sync_status,
+          created_at,
+          created_by,
+          administrators ( name ),
+          rfid_credentials ( rfid_uid, status ),
+          fingerprint_credentials ( fingerprint_index, fingerprint_name, status )
+        `)
+        .order('name', { ascending: true })
+
+      if (error) throw error
+
+      if (data) {
+        const mapped = data.map((item: any) => {
+          const credentials: ('rfid' | 'digital')[] = []
+          let rfidUid: string | undefined
+          let fingerprintIndex: number | undefined
+          let fingerprintName: string | undefined
+
+          const activeRfid = item.rfid_credentials?.find(
+            (r: any) => r.status === 'active',
+          )
+          if (activeRfid) {
+            credentials.push('rfid')
+            rfidUid = activeRfid.rfid_uid
+          }
+
+          const activeFinger = item.fingerprint_credentials?.find(
+            (f: any) => f.status === 'active',
+          )
+          if (activeFinger) {
+            credentials.push('digital')
+            fingerprintIndex = activeFinger.fingerprint_index
+            fingerprintName = activeFinger.fingerprint_name
+          }
+
+          return {
+            id: item.id,
+            name: item.name,
+            email: item.email || undefined,
+            status: item.status,
+            credentials,
+            rfidUid,
+            fingerprintIndex,
+            fingerprintName,
+            lastActivity: 'Nunca',
+            syncStatus: item.sync_status,
+            createdAt: item.created_at
+              ? new Date(item.created_at).toLocaleDateString('pt-BR')
+              : 'Sem data',
+            createdBy: item.administrators?.name || 'Sistema',
+          }
+        })
+        setUsers(mapped)
+      }
+    } catch (err: any) {
+      console.error('Error fetching users:', err)
+      Alert.alert('Erro', 'Não foi possível carregar os usuários.')
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchUsers()
+  }, [fetchUsers])
+
   // Auto-open detail if userId is passed in route params
   useEffect(() => {
-    if (route.params?.userId) {
+    if (route.params?.userId && users.length > 0) {
       const targetUser = users.find((u) => u.id === route.params.userId)
       if (targetUser) {
         setSelectedUser(targetUser)
@@ -90,49 +171,149 @@ export function UsersListScreen() {
     setSelectedUser(null)
   }
 
-  const handleToggleUserStatus = (user: User) => {
+  const handleToggleUserStatus = async (user: User) => {
     const newStatus: User['status'] =
       user.status === 'blocked' ? 'active' : 'blocked'
     const statusText = newStatus === 'blocked' ? 'bloqueado' : 'desbloqueado'
 
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === user.id
-          ? { ...u, status: newStatus, syncStatus: 'pending' as const }
-          : u,
-      ),
-    )
+    try {
+      const { error } = await supabase
+        .from('lock_users')
+        .update({ status: newStatus, sync_status: 'pending' })
+        .eq('id', user.id)
 
-    Alert.alert('Sucesso', `Usuário ${statusText} com sucesso!`)
-    handleCloseDetail()
+      if (error) throw error
+
+      // Insert command for ESP32
+      await supabase.from('pending_commands').insert({
+        type: 'block_user',
+        target_user_id: user.id,
+        status: 'pending',
+        details: `${newStatus === 'blocked' ? 'Bloquear' : 'Desbloquear'} usuário ${user.name}`,
+      })
+
+      // Audit Log
+      await logTechnicalEvent({
+        type: 'edit_user',
+        title: `Alteração de Status: ${user.name}`,
+        description: `Status do usuário alterado para ${newStatus === 'blocked' ? 'bloqueado' : 'ativo'}.`,
+        operatorId: adminProfile?.id,
+        status: 'success',
+        payload: { userId: user.id, status: newStatus },
+      })
+
+      Alert.alert('Sucesso', `Usuário ${statusText} com sucesso!`)
+      fetchUsers()
+      handleCloseDetail()
+    } catch (err: any) {
+      console.error('Error toggling user status:', err)
+
+      // Audit Log failure
+      await logTechnicalEvent({
+        type: 'edit_user',
+        title: `Falha ao Alterar Status: ${user.name}`,
+        description: `Não foi possível alterar o status do usuário: ${err.message || err}`,
+        operatorId: adminProfile?.id,
+        status: 'failure',
+        payload: { userId: user.id, error: err },
+      })
+
+      Alert.alert('Erro', 'Não foi possível alterar o status do usuário.')
+    }
   }
 
-  const handleSyncUser = (user: User) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === user.id ? { ...u, syncStatus: 'synced' as const } : u,
-      ),
-    )
-    Alert.alert(
-      'Sincronização',
-      `Dados de ${user.name} sincronizados com a nuvem.`,
-    )
-    handleCloseDetail()
+  const handleSyncUser = async (user: User) => {
+    try {
+      const { error } = await supabase
+        .from('lock_users')
+        .update({ sync_status: 'synced' })
+        .eq('id', user.id)
+
+      if (error) throw error
+
+      Alert.alert(
+        'Sincronização',
+        `Dados de ${user.name} sincronizados com a nuvem.`,
+      )
+      fetchUsers()
+      handleCloseDetail()
+    } catch (err: any) {
+      console.error('Error syncing user:', err)
+      Alert.alert('Erro', 'Não foi possível sincronizar o usuário.')
+    }
   }
 
   const handleDeleteUser = (user: User) => {
     Alert.alert(
       'Excluir Usuário',
-      `Tem certeza que deseja remover permanentemente ${user.name}? Esta ação não pode ser desfeita.`,
+      `Tem certeza que deseja remover permanentemente ${user.name}? Esta ação não pode ser desfeita e revogará os acessos físicos.`,
       [
         { text: 'Cancelar', style: 'cancel' },
         {
           text: 'Excluir',
           style: 'destructive',
-          onPress: () => {
-            setUsers((prev) => prev.filter((u) => u.id !== user.id))
-            Alert.alert('Sucesso', 'Usuário removido da aplicação.')
-            handleCloseDetail()
+          onPress: async () => {
+            try {
+              // Queue revoke commands for ESP32
+              if (user.rfidUid) {
+                await supabase.from('pending_commands').insert({
+                  type: 'revoke_rfid',
+                  target_user_id: user.id,
+                  status: 'pending',
+                  details: `Revogar RFID UID: ${user.rfidUid}`,
+                })
+              }
+
+              if (user.fingerprintIndex !== undefined) {
+                await supabase.from('pending_commands').insert({
+                  type: 'revoke_finger',
+                  target_user_id: user.id,
+                  status: 'pending',
+                  details: `Revogar Digital Index #${user.fingerprintIndex}`,
+                })
+              }
+
+              // Deletar usuário no Supabase
+              const { error } = await supabase
+                .from('lock_users')
+                .delete()
+                .eq('id', user.id)
+
+              if (error) throw error
+
+              // Audit Log
+              await logTechnicalEvent({
+                type: 'revoke_credential',
+                title: `Usuário Excluído: ${user.name}`,
+                description: `Usuário e suas credenciais físicas vinculadas foram removidos do sistema.`,
+                operatorId: adminProfile?.id,
+                status: 'success',
+                payload: {
+                  userId: user.id,
+                  name: user.name,
+                  rfidUid: user.rfidUid,
+                  fingerprintIndex: user.fingerprintIndex,
+                },
+              })
+
+              Alert.alert('Sucesso', 'Usuário removido com sucesso.')
+              fetchUsers()
+              handleCloseDetail()
+            } catch (err: any) {
+              console.error('Error deleting user:', err)
+
+              // Audit Log failure
+              await logTechnicalEvent({
+                type: 'revoke_credential',
+                title: `Falha ao Excluir Usuário: ${user.name}`,
+                description: `Erro ao remover usuário e suas credenciais: ${err.message || err}`,
+                operatorId: adminProfile?.id,
+                status: 'failure',
+                payload: { userId: user.id, error: err },
+              })
+
+              Alert.alert('Erro', 'Não foi possível remover o usuário.')
+            }
           },
         },
       ],
@@ -143,33 +324,59 @@ export function UsersListScreen() {
     setIsEditVisible(true)
   }
 
-  const handleSaveEdit = (name: string, email: string) => {
+  const handleSaveEdit = async (name: string, email: string) => {
     if (selectedUser) {
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === selectedUser.id
+      try {
+        const { error } = await supabase
+          .from('lock_users')
+          .update({
+            name,
+            email: email || null,
+            sync_status: 'pending',
+          })
+          .eq('id', selectedUser.id)
+
+        if (error) throw error
+
+        // Audit Log
+        await logTechnicalEvent({
+          type: 'edit_user',
+          title: `Edição de Usuário: ${name}`,
+          description: `Perfil do usuário atualizado por ${adminProfile?.name || 'Administrador'}.`,
+          operatorId: adminProfile?.id,
+          status: 'success',
+          payload: { userId: selectedUser.id, name, email },
+        })
+
+        setIsEditVisible(false)
+        fetchUsers()
+        // Update local detail reference
+        setSelectedUser((prev) =>
+          prev
             ? {
-                ...u,
+                ...prev,
                 name,
                 email: email || undefined,
-                syncStatus: 'pending' as const,
+                syncStatus: 'pending',
               }
-            : u,
-        ),
-      )
-      setIsEditVisible(false)
-      // Update local detailed view
-      setSelectedUser((prev) =>
-        prev
-          ? {
-              ...prev,
-              name,
-              email: email || undefined,
-              syncStatus: 'pending' as const,
-            }
-          : null,
-      )
-      Alert.alert('Sucesso', 'Informações atualizadas!')
+            : null,
+        )
+        Alert.alert('Sucesso', 'Informações atualizadas!')
+      } catch (err: any) {
+        console.error('Error updating user:', err)
+
+        // Audit Log failure
+        await logTechnicalEvent({
+          type: 'edit_user',
+          title: `Falha na Edição: ${name}`,
+          description: `Erro ao atualizar dados do usuário: ${err.message || err}`,
+          operatorId: adminProfile?.id,
+          status: 'failure',
+          payload: { userId: selectedUser.id, name, email, error: err },
+        })
+
+        Alert.alert('Erro', 'Não foi possível atualizar o usuário.')
+      }
     }
   }
 
@@ -177,7 +384,7 @@ export function UsersListScreen() {
     setIsCreateVisible(true)
   }
 
-  const handleFinishCreate = (data: {
+  const handleFinishCreate = async (data: {
     name: string
     email?: string
     credentials: ('rfid' | 'digital')[]
@@ -185,25 +392,80 @@ export function UsersListScreen() {
     fingerprintIndex?: number
     fingerprintName?: string
   }) => {
-    const newId = `USR-0${users.length + 1}`
-    const newUserObj: User = {
-      id: newId,
-      name: data.name,
-      email: data.email,
-      status: data.credentials.length > 0 ? 'active' : 'pending',
-      credentials: data.credentials,
-      rfidUid: data.rfidUid,
-      fingerprintIndex: data.fingerprintIndex,
-      fingerprintName: data.fingerprintName,
-      lastActivity: 'Nunca',
-      syncStatus: 'pending' as const,
-      createdAt: new Date().toLocaleDateString('pt-BR'),
-      createdBy: 'Admin Atual',
-    }
+    try {
+      const { data: newUserRow, error: userError } = await supabase
+        .from('lock_users')
+        .insert({
+          name: data.name,
+          email: data.email || null,
+          status: data.credentials.length > 0 ? 'active' : 'pending',
+          sync_status: 'pending',
+          created_by: adminProfile?.id || null,
+        })
+        .select()
+        .single()
 
-    setUsers((prev) => [...prev, newUserObj])
-    setIsCreateVisible(false)
-    Alert.alert('Sucesso', 'Novo usuário criado com sucesso!')
+      if (userError) throw userError
+
+      if (data.rfidUid) {
+        const { error: rfidError } = await supabase
+          .from('rfid_credentials')
+          .insert({
+            user_id: newUserRow.id,
+            rfid_uid: data.rfidUid,
+            status: 'active',
+            sync_status: 'pending',
+          })
+        if (rfidError) throw rfidError
+      }
+
+      if (data.fingerprintIndex !== undefined) {
+        const { error: fingerError } = await supabase
+          .from('fingerprint_credentials')
+          .insert({
+            user_id: newUserRow.id,
+            fingerprint_index: data.fingerprintIndex,
+            fingerprint_name: data.fingerprintName || 'Digital',
+            status: 'active',
+            sync_status: 'pending',
+          })
+        if (fingerError) throw fingerError
+      }
+
+      // Audit Log
+      await logTechnicalEvent({
+        type: 'create_user',
+        title: `Novo Usuário: ${data.name}`,
+        description: `Usuário cadastrado com sucesso com as credenciais: ${data.credentials.join(', ')}.`,
+        operatorId: adminProfile?.id,
+        status: 'success',
+        payload: {
+          userId: newUserRow.id,
+          name: data.name,
+          credentials: data.credentials,
+          rfidUid: data.rfidUid,
+          fingerprintIndex: data.fingerprintIndex,
+        },
+      })
+
+      setIsCreateVisible(false)
+      Alert.alert('Sucesso', 'Novo usuário criado com sucesso!')
+      fetchUsers()
+    } catch (err: any) {
+      console.error('Error creating user:', err)
+
+      // Audit Log failure
+      await logTechnicalEvent({
+        type: 'create_user',
+        title: `Falha no Cadastro: ${data.name}`,
+        description: `Erro ao salvar novo usuário no banco: ${err.message || err}`,
+        operatorId: adminProfile?.id,
+        status: 'failure',
+        payload: { data, error: err },
+      })
+
+      Alert.alert('Erro', 'Ocorreu um erro ao cadastrar o usuário.')
+    }
   }
 
   return (
@@ -313,6 +575,8 @@ export function UsersListScreen() {
       <FlatList
         data={filteredUsers}
         keyExtractor={(item) => item.id}
+        onRefresh={fetchUsers}
+        refreshing={isLoading}
         contentContainerStyle={{
           paddingHorizontal: 24,
           paddingBottom: 100, // space for FAB and tabbar

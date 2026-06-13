@@ -1,4 +1,4 @@
-import { useNavigation } from '@react-navigation/native'
+import { useFocusEffect, useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import {
   ArrowRight,
@@ -11,12 +11,13 @@ import {
   Users,
   Wifi,
 } from 'lucide-react-native'
+import { useCallback, useEffect, useState } from 'react'
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/ui/button'
 import { CustomHeader } from '@/components/ui/custom-header'
+import { supabase } from '@/services/supabase'
 import { useAppTheme } from '@/theme/provider'
-import { MOCK_ACCESS_LOGS } from '../../history/constants'
 import { useLockConnection } from '../../locks/context/lock-connection-context'
 
 export function HomeScreen() {
@@ -24,20 +25,115 @@ export function HomeScreen() {
   // biome-ignore lint/suspicious/noExplicitAny: standard react-navigation typings
   const navigation = useNavigation<NativeStackNavigationProp<any>>()
 
-  const {
-    connectionStatus,
-    connectedDevice,
-    wifiStatus,
-    fingerprintsCount,
-    remoteOpen,
-  } = useLockConnection()
+  const { connectionStatus, connectedDevice, wifiStatus, remoteOpen } =
+    useLockConnection()
 
   const handleRemoteOpen = async () => {
     await remoteOpen()
   }
 
-  // Get the 3 most recent access logs
-  const recentLogs = MOCK_ACCESS_LOGS.slice(0, 3)
+  const [activeUsersCount, setActiveUsersCount] = useState(0)
+  const [biometricsCount, setBiometricsCount] = useState(0)
+  const [pendingCmdsCount, setPendingCmdsCount] = useState(0)
+  const [recentLogs, setRecentLogs] = useState<any[]>([])
+  const [_isLoading, setIsLoading] = useState(false)
+
+  const fetchDashboardData = useCallback(async () => {
+    try {
+      setIsLoading(true)
+
+      // 1. Fetch active users count
+      const { count: usersCount, error: usersError } = await supabase
+        .from('lock_users')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'active')
+
+      if (usersError) throw usersError
+      setActiveUsersCount(usersCount || 0)
+
+      // 2. Fetch active fingerprints count
+      const { count: fingersCount, error: fingersError } = await supabase
+        .from('fingerprint_credentials')
+        .select('*', { count: 'exact', head: true })
+        .eq('status', 'active')
+
+      if (fingersError) throw fingersError
+      setBiometricsCount(fingersCount || 0)
+
+      // 3. Fetch pending commands count
+      const { count: cmdsCount, error: cmdsError } = await supabase
+        .from('pending_commands')
+        .select('*', { count: 'exact', head: true })
+        .in('status', ['pending', 'sent'])
+
+      if (cmdsError) throw cmdsError
+      setPendingCmdsCount(cmdsCount || 0)
+
+      // 4. Fetch 3 recent access logs
+      const { data: logsData, error: logsError } = await supabase
+        .from('access_logs')
+        .select(`
+          id,
+          rfid_uid,
+          fingerprint_index,
+          method,
+          result,
+          timestamp,
+          lock_users ( name )
+        `)
+        .order('timestamp', { ascending: false })
+        .limit(3)
+
+      if (logsError) throw logsError
+
+      if (logsData) {
+        const mappedLogs = logsData.map((log: any) => ({
+          id: log.id,
+          userName: log.lock_users?.name || 'Desconhecido',
+          method: log.method,
+          result: log.result,
+          credentialDetail:
+            log.method === 'digital'
+              ? `ID #${log.fingerprint_index}`
+              : `UID: ${log.rfid_uid || 'N/A'}`,
+          time: log.timestamp
+            ? new Date(log.timestamp).toLocaleTimeString('pt-BR', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : 'N/A',
+        }))
+        setRecentLogs(mappedLogs)
+      }
+    } catch (err) {
+      console.error('Error fetching dashboard data:', err)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchDashboardData()
+    }, [fetchDashboardData]),
+  )
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('public:access_logs')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'access_logs' },
+        () => {
+          fetchDashboardData()
+        },
+      )
+      .subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [fetchDashboardData])
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
@@ -327,7 +423,7 @@ export function HomeScreen() {
           Resumo Operacional
         </Text>
 
-        <View className="flex-row gap-4 mb-6">
+        <View className="flex-row gap-4 mb-3">
           {/* Active Users */}
           <View
             style={{
@@ -360,7 +456,7 @@ export function HomeScreen() {
                 color: colors.foreground,
               }}
             >
-              12
+              {activeUsersCount}
             </Text>
             <Text
               style={{
@@ -370,7 +466,7 @@ export function HomeScreen() {
                 marginTop: 4,
               }}
             >
-              Usuários cadastrados
+              Usuários ativos
             </Text>
           </View>
 
@@ -406,7 +502,7 @@ export function HomeScreen() {
                 color: colors.foreground,
               }}
             >
-              {connectionStatus === 'connected' ? fingerprintsCount : '6'}
+              {biometricsCount}
             </Text>
             <Text
               style={{
@@ -416,7 +512,84 @@ export function HomeScreen() {
                 marginTop: 4,
               }}
             >
-              Digitais gravadas no sensor
+              Digitais gravadas
+            </Text>
+          </View>
+        </View>
+
+        {/* Pending Commands Card (Full width in second row) */}
+        <View
+          style={{
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            borderWidth: 1,
+            borderRadius: radius.sm,
+            padding: 16,
+            marginBottom: 24,
+            ...shadows,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View className="flex-row items-center gap-3">
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                backgroundColor: `${colors.primary}12`,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Clock size={18} color={colors.primary} />
+            </View>
+            <View>
+              <Text
+                style={{
+                  fontFamily: 'DMSans_700Bold',
+                  color: colors.foreground,
+                  fontSize: 14,
+                }}
+              >
+                Comandos na Fila
+              </Text>
+              <Text
+                style={{
+                  fontFamily: 'DMSans_400Regular',
+                  color: colors.mutedForeground,
+                  fontSize: 11,
+                  marginTop: 2,
+                }}
+              >
+                Ações pendentes de envio ao hardware
+              </Text>
+            </View>
+          </View>
+          <View
+            style={{
+              backgroundColor:
+                pendingCmdsCount > 0
+                  ? `${colors.warning}15`
+                  : `${colors.muted}`,
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+              borderRadius: 12,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: 'JetBrainsMono',
+                color:
+                  pendingCmdsCount > 0
+                    ? colors.warning
+                    : colors.mutedForeground,
+                fontWeight: '700',
+                fontSize: 14,
+              }}
+            >
+              {pendingCmdsCount}
             </Text>
           </View>
         </View>
@@ -591,118 +764,144 @@ export function HomeScreen() {
 
         {/* Recent logs list rendering */}
         <View style={{ gap: 10 }}>
-          {recentLogs.map((log) => (
+          {recentLogs.length === 0 ? (
             <View
-              key={log.id}
               style={{
                 backgroundColor: colors.card,
                 borderColor: colors.border,
                 borderWidth: 1,
                 borderRadius: radius.sm,
-                padding: 16,
-                flexDirection: 'row',
+                padding: 24,
                 alignItems: 'center',
-                justifyContent: 'space-between',
+                justifyContent: 'center',
+                ...shadows,
               }}
             >
-              <View className="flex-row items-center gap-3">
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor:
-                      log.result === 'authorized'
-                        ? `${colors.primary}12`
-                        : `${colors.destructive}12`,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {log.method === 'digital' ? (
-                    <Fingerprint
-                      size={18}
-                      color={
-                        log.result === 'authorized'
-                          ? colors.primary
-                          : colors.destructive
-                      }
-                    />
-                  ) : (
-                    <CreditCard
-                      size={18}
-                      color={
-                        log.result === 'authorized'
-                          ? colors.primary
-                          : colors.destructive
-                      }
-                    />
-                  )}
-                </View>
-
-                <View>
-                  <Text
+              <Text
+                style={{
+                  fontFamily: 'DMSans_500Medium',
+                  color: colors.mutedForeground,
+                  fontSize: 13,
+                }}
+              >
+                Nenhum acesso registrado recentemente.
+              </Text>
+            </View>
+          ) : (
+            recentLogs.map((log) => (
+              <View
+                key={log.id}
+                style={{
+                  backgroundColor: colors.card,
+                  borderColor: colors.border,
+                  borderWidth: 1,
+                  borderRadius: radius.sm,
+                  padding: 16,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  ...shadows,
+                }}
+              >
+                <View className="flex-row items-center gap-3">
+                  <View
                     style={{
-                      fontFamily: 'DMSans_700Bold',
-                      color: colors.foreground,
-                      fontSize: 13,
+                      width: 36,
+                      height: 36,
+                      borderRadius: 18,
+                      backgroundColor:
+                        log.result === 'authorized'
+                          ? `${colors.primary}12`
+                          : `${colors.destructive}12`,
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
-                    {log.userName}
-                  </Text>
+                    {log.method === 'digital' ? (
+                      <Fingerprint
+                        size={18}
+                        color={
+                          log.result === 'authorized'
+                            ? colors.primary
+                            : colors.destructive
+                        }
+                      />
+                    ) : (
+                      <CreditCard
+                        size={18}
+                        color={
+                          log.result === 'authorized'
+                            ? colors.primary
+                            : colors.destructive
+                        }
+                      />
+                    )}
+                  </View>
+
+                  <View>
+                    <Text
+                      style={{
+                        fontFamily: 'DMSans_700Bold',
+                        color: colors.foreground,
+                        fontSize: 13,
+                      }}
+                    >
+                      {log.userName}
+                    </Text>
+                    <Text
+                      style={{
+                        fontFamily: 'DMSans_400Regular',
+                        color: colors.mutedForeground,
+                        fontSize: 11,
+                        marginTop: 2,
+                      }}
+                    >
+                      {log.method === 'digital' ? 'Biometria' : 'Cartão RFID'} •{' '}
+                      {log.credentialDetail}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={{ alignItems: 'flex-end' }}>
                   <Text
                     style={{
-                      fontFamily: 'DMSans_400Regular',
+                      fontFamily: 'JetBrainsMono',
                       color: colors.mutedForeground,
                       fontSize: 11,
-                      marginTop: 2,
                     }}
                   >
-                    {log.method === 'digital' ? 'Biometria' : 'Cartão RFID'} •{' '}
-                    {log.credentialDetail}
+                    {log.time}
                   </Text>
-                </View>
-              </View>
 
-              <View style={{ alignItems: 'end' }}>
-                <Text
-                  style={{
-                    fontFamily: 'JetBrainsMono',
-                    color: colors.mutedForeground,
-                    fontSize: 11,
-                  }}
-                >
-                  {log.time}
-                </Text>
-
-                <View
-                  style={{
-                    backgroundColor:
-                      log.result === 'authorized'
-                        ? `${colors.primary}12`
-                        : `${colors.destructive}12`,
-                    paddingHorizontal: 8,
-                    paddingVertical: 2,
-                    borderRadius: 8,
-                    marginTop: 4,
-                  }}
-                >
-                  <Text
+                  <View
                     style={{
-                      fontFamily: 'DMSans_700Bold',
-                      color:
+                      backgroundColor:
                         log.result === 'authorized'
-                          ? colors.primary
-                          : colors.destructive,
-                      fontSize: 9,
+                          ? `${colors.primary}12`
+                          : `${colors.destructive}12`,
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 8,
+                      marginTop: 4,
                     }}
                   >
-                    {log.result === 'authorized' ? 'PERMITIDO' : 'NEGADO'}
-                  </Text>
+                    <Text
+                      style={{
+                        fontFamily: 'DMSans_700Bold',
+                        color:
+                          log.result === 'authorized'
+                            ? colors.primary
+                            : colors.destructive,
+                        fontSize: 9,
+                      }}
+                    >
+                      {log.result === 'authorized' ? 'PERMITIDO' : 'NEGADO'}
+                    </Text>
+                  </View>
                 </View>
               </View>
-            </View>
-          ))}
+            ))
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>

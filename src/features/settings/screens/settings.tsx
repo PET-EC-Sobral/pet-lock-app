@@ -15,6 +15,7 @@ import {
 import { Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useAppTheme } from '@/theme/provider'
+import { useAuth } from '../../auth/context/auth-context'
 import { useLockConnection } from '../../locks/context/lock-connection-context'
 
 export function SettingsScreen() {
@@ -23,6 +24,7 @@ export function SettingsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<any>>()
 
   const { connectionStatus, connectedDevice } = useLockConnection()
+  const { adminProfile, signOut } = useAuth()
 
   const handleLogout = () => {
     Alert.alert(
@@ -33,11 +35,20 @@ export function SettingsScreen() {
         {
           text: 'Sair',
           style: 'destructive',
-          onPress: () => {
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'Login' }],
-            })
+          onPress: async () => {
+            try {
+              await signOut()
+              navigation.reset({
+                index: 0,
+                routes: [{ name: 'Login' }],
+              })
+            } catch (err) {
+              console.error('Logout error:', err)
+              Alert.alert(
+                'Erro ao Sair',
+                'Ocorreu um erro ao sair. Tente novamente.',
+              )
+            }
           },
         },
       ],
@@ -113,7 +124,7 @@ export function SettingsScreen() {
                 fontSize: 16,
               }}
             >
-              Lucas Furtado
+              {adminProfile?.name || 'Administrador'}
             </Text>
             <Text
               style={{
@@ -123,7 +134,7 @@ export function SettingsScreen() {
                 marginTop: 2,
               }}
             >
-              lucas.furtado@petlock.com.br
+              {adminProfile?.email || ''}
             </Text>
             <View className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full mt-1.5 self-start">
               <Text
@@ -133,7 +144,7 @@ export function SettingsScreen() {
                   fontSize: 9,
                 }}
               >
-                SUPER ADMIN
+                {adminProfile?.role === 'SUPER_ADMIN' ? 'SUPER ADMIN' : 'ADMIN'}
               </Text>
             </View>
           </View>

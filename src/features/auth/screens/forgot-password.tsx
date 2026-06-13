@@ -5,6 +5,7 @@ import { ArrowLeft, CheckCircle2, Mail } from 'lucide-react-native'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -18,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Logo } from '@/components/ui/logo'
 import { useAppTheme } from '@/theme/provider'
+import { useAuth } from '../context/auth-context'
 
 const forgotPasswordSchema = z.object({
   email: z
@@ -32,6 +34,7 @@ export function ForgotPasswordScreen() {
   // biome-ignore lint/suspicious/noExplicitAny: standard react-navigation typings
   const navigation = useNavigation<NativeStackNavigationProp<any>>()
   const { colors } = useAppTheme()
+  const { resetPassword } = useAuth()
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [submittedEmail, setSubmittedEmail] = useState('')
@@ -47,15 +50,23 @@ export function ForgotPasswordScreen() {
     },
   })
 
-  const onSubmit = (data: ForgotPasswordFormData) => {
+  const onSubmit = async (data: ForgotPasswordFormData) => {
     setIsLoading(true)
     setSubmittedEmail(data.email)
 
-    // Simulate API request to recover password
-    setTimeout(() => {
-      setIsLoading(false)
+    try {
+      await resetPassword(data.email)
       setIsSubmitted(true)
-    }, 1500)
+    } catch (err: any) {
+      console.error('Password reset error:', err)
+      Alert.alert(
+        'Erro ao Enviar',
+        err.message ||
+          'Não foi possível processar o envio. Verifique se o e-mail está cadastrado.',
+      )
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const handleGoBack = () => {

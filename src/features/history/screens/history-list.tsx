@@ -1,4 +1,8 @@
-import { type NavigationProp, useNavigation } from '@react-navigation/native'
+import {
+  type NavigationProp,
+  useFocusEffect,
+  useNavigation,
+} from '@react-navigation/native'
 import {
   AlertCircle,
   Calendar,
@@ -7,20 +11,16 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react-native'
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { SectionList, Text, TouchableOpacity, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { CustomHeader } from '@/components/ui/custom-header'
 import { Input } from '@/components/ui/input'
+import { supabase } from '@/services/supabase'
 import { useAppTheme } from '@/theme/provider'
 import { HistoryCard } from '../components/history-card'
 import { HistoryDetailModal } from '../components/history-detail-modal'
-import {
-  METHOD_FILTERS,
-  MOCK_ACCESS_LOGS,
-  PERIOD_FILTERS,
-  RESULT_FILTERS,
-} from '../constants'
+import { METHOD_FILTERS, PERIOD_FILTERS, RESULT_FILTERS } from '../constants'
 import type {
   AccessLog,
   HistoryMethodFilter,
@@ -65,36 +65,101 @@ export function HistoryListScreen() {
   const [selectedLog, setSelectedLog] = useState<AccessLog | null>(null)
   const [isDetailVisible, setIsDetailVisible] = useState(false)
 
+  // Database logs state
+  const [logs, setLogs] = useState<AccessLog[]>([])
+  const [isLoading, setIsLoading] = useState(false)
+
+  const fetchHistory = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      let query = supabase
+        .from('access_logs')
+        .select(`
+          id,
+          user_id,
+          rfid_uid,
+          fingerprint_index,
+          method,
+          result,
+          timestamp,
+          lock_users ( name )
+        `)
+        .order('timestamp', { ascending: false })
+
+      if (selectedResult !== 'all') {
+        query = query.eq('result', selectedResult)
+      }
+
+      if (selectedMethod !== 'all') {
+        query = query.eq('method', selectedMethod)
+      }
+
+      if (selectedPeriod === 'today') {
+        const todayStr = new Date().toISOString().split('T')[0]
+        query = query.gte('timestamp', `${todayStr}T00:00:00Z`)
+      } else if (selectedPeriod === 'seven_days') {
+        const sevenDaysAgo = new Date()
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+        query = query.gte('timestamp', sevenDaysAgo.toISOString())
+      }
+
+      const { data, error } = await query
+      if (error) throw error
+
+      if (data) {
+        const mapped = data.map((item: any) => {
+          const dateObj = new Date(item.timestamp)
+          const dateString = dateObj.toISOString().split('T')[0]
+          const timeString = dateObj.toLocaleTimeString('pt-BR', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+
+          return {
+            id: item.id,
+            userId: item.user_id || undefined,
+            userName: item.lock_users?.name || 'Usuário Desconhecido',
+            date: dateString,
+            time: timeString,
+            method: item.method,
+            result: item.result,
+            credentialDetail:
+              item.method === 'digital'
+                ? `ID #${item.fingerprint_index}`
+                : `UID: ${item.rfid_uid || 'N/A'}`,
+            timestamp: `${dateString} ${timeString}`,
+            syncStatus: 'synced' as const,
+          }
+        })
+        setLogs(mapped)
+      }
+    } catch (err: any) {
+      console.error('Error fetching history:', err)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [selectedPeriod, selectedResult, selectedMethod])
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchHistory()
+    }, [fetchHistory]),
+  )
+
+  useEffect(() => {
+    fetchHistory()
+  }, [fetchHistory])
+
   // Section List preparation & Filtering
   const sections = useMemo(() => {
-    const filtered = MOCK_ACCESS_LOGS.filter((log) => {
+    const filtered = logs.filter((log) => {
       // 1. Search text match
       const matchesSearch =
         log.userName.toLowerCase().includes(searchText.toLowerCase()) ||
         log.id.toLowerCase().includes(searchText.toLowerCase()) ||
         log.userId?.toLowerCase().includes(searchText.toLowerCase())
 
-      if (!matchesSearch) return false
-
-      // 2. Period Filter
-      if (selectedPeriod === 'today') {
-        if (log.date !== '2026-06-04') return false
-      } else if (selectedPeriod === 'seven_days') {
-        const logDate = new Date(log.date)
-        const cutoff = new Date('2026-05-28')
-        if (logDate < cutoff) return false
-      }
-
-      // 3. Result Filter
-      if (selectedResult === 'authorized' && log.result !== 'authorized')
-        return false
-      if (selectedResult === 'denied' && log.result !== 'denied') return false
-
-      // 4. Method Filter
-      if (selectedMethod === 'rfid' && log.method !== 'rfid') return false
-      if (selectedMethod === 'digital' && log.method !== 'digital') return false
-
-      return true
+      return !!matchesSearch
     })
 
     // Grouping by Date
@@ -111,9 +176,14 @@ export function HistoryListScreen() {
       .sort((a, b) => b.localeCompare(a))
       .map((dateStr) => {
         let title = dateStr
-        if (dateStr === '2026-06-04') {
+        const todayStr = new Date().toISOString().split('T')[0]
+        const yesterday = new Date()
+        yesterday.setDate(yesterday.getDate() - 1)
+        const yesterdayStr = yesterday.toISOString().split('T')[0]
+
+        if (dateStr === todayStr) {
           title = 'Hoje'
-        } else if (dateStr === '2026-06-03') {
+        } else if (dateStr === yesterdayStr) {
           title = 'Ontem'
         } else {
           const [year, month, day] = dateStr.split('-')
@@ -125,7 +195,7 @@ export function HistoryListScreen() {
           data: groups[dateStr],
         }
       })
-  }, [searchText, selectedPeriod, selectedResult, selectedMethod])
+  }, [logs, searchText])
 
   // Dynamic statistics
   const totalCount = useMemo(() => {
@@ -413,6 +483,8 @@ export function HistoryListScreen() {
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
+        onRefresh={fetchHistory}
+        refreshing={isLoading}
         contentContainerStyle={{
           paddingHorizontal: 24,
           paddingBottom: 120, // space for fixed tabbar

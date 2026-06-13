@@ -2,8 +2,10 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { Lock, Mail } from 'lucide-react-native'
+import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,6 +19,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Logo } from '@/components/ui/logo'
 import { useAppTheme } from '@/theme/provider'
+import { useAuth } from '../context/auth-context'
 
 const loginSchema = z.object({
   email: z
@@ -32,6 +35,8 @@ export function LoginScreen() {
   // biome-ignore lint/suspicious/noExplicitAny: standard react-navigation typings
   const navigation = useNavigation<NativeStackNavigationProp<any>>()
   const { colors } = useAppTheme()
+  const { signIn } = useAuth()
+  const [loading, setLoading] = useState(false)
 
   const {
     control,
@@ -45,13 +50,23 @@ export function LoginScreen() {
     },
   })
 
-  const handleLogin = (data: LoginFormData) => {
-    console.log('Login data:', data)
-    // Navigate to the main tab navigation (nested stack name 'Main')
-    navigation.reset({
-      index: 0,
-      routes: [{ name: 'Main' }],
-    })
+  const handleLogin = async (data: LoginFormData) => {
+    setLoading(true)
+    try {
+      await signIn(data.email, data.password)
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Main' }],
+      })
+    } catch (err: any) {
+      console.error('Login error:', err)
+      Alert.alert(
+        'Erro ao Entrar',
+        err.message || 'Ocorreu um erro ao realizar o login. Tente novamente.',
+      )
+    } finally {
+      setLoading(false)
+    }
   }
 
   const forgotPasswordLink = (
@@ -138,6 +153,7 @@ export function LoginScreen() {
               {/* Login Button */}
               <Button
                 title="Entrar"
+                loading={loading}
                 onPress={handleSubmit(handleLogin)}
                 style={{ marginTop: 16 }}
               />

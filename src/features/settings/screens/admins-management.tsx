@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native'
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   FlatList,
@@ -26,7 +26,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { supabase } from '@/services/supabase'
 import { useAppTheme } from '@/theme/provider'
+import { useAuth } from '../../auth/context/auth-context'
 
 export interface Admin {
   id: string
@@ -38,39 +40,6 @@ export interface Admin {
   createdAt: string
   lastAccess: string
 }
-
-const INITIAL_ADMINS: Admin[] = [
-  {
-    id: 'ADM-001',
-    name: 'Lucas Furtado',
-    login: 'lucas.furtado',
-    email: 'lucas.furtado@petlock.com.br',
-    role: 'SUPER_ADMIN',
-    status: 'active',
-    createdAt: '12/01/2026',
-    lastAccess: 'Hoje, 14:32',
-  },
-  {
-    id: 'ADM-002',
-    name: 'Mariana Silva',
-    login: 'mariana.silva',
-    email: 'mariana.silva@petlock.com.br',
-    role: 'ADMIN',
-    status: 'active',
-    createdAt: '18/02/2026',
-    lastAccess: 'Ontem, 17:15',
-  },
-  {
-    id: 'ADM-003',
-    name: 'Gabriel Santos',
-    login: 'gabriel.santos',
-    email: 'gabriel.santos@petlock.com.br',
-    role: 'ADMIN',
-    status: 'inactive',
-    createdAt: '05/03/2026',
-    lastAccess: '10 Mai, 11:20',
-  },
-]
 
 type FilterType = 'all' | 'active' | 'inactive' | 'super_admin' | 'admin'
 
@@ -91,14 +60,16 @@ export function AdminsManagementScreen() {
   const { colors, radius, shadows } = useAppTheme()
   // biome-ignore lint/suspicious/noExplicitAny: navigation uses standard RN stack navigator
   const navigation = useNavigation<NativeStackNavigationProp<any>>()
+  const { adminProfile } = useAuth()
 
-  // Current logged in administrator (Lucas Furtado)
-  const CURRENT_ADMIN_EMAIL = 'lucas.furtado@petlock.com.br'
+  // Current logged in administrator
+  const CURRENT_ADMIN_EMAIL = adminProfile?.email || ''
 
   // State
-  const [admins, setAdmins] = useState<Admin[]>(INITIAL_ADMINS)
+  const [admins, setAdmins] = useState<Admin[]>([])
   const [searchText, setSearchText] = useState('')
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all')
+  const [_isLoading, setIsLoading] = useState(false)
 
   // Modal control
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -113,6 +84,48 @@ export function AdminsManagementScreen() {
   const handleGoBack = () => {
     navigation.goBack()
   }
+
+  const fetchAdmins = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from('administrators')
+        .select('*')
+        .order('name', { ascending: true })
+
+      if (error) throw error
+
+      if (data) {
+        const mapped: Admin[] = data.map((adm: any) => ({
+          id: adm.id,
+          name: adm.name,
+          login: adm.login,
+          email: adm.email,
+          role: adm.role,
+          status: adm.status,
+          createdAt: adm.created_at
+            ? new Date(adm.created_at).toLocaleDateString('pt-BR')
+            : 'Sem data',
+          lastAccess: adm.last_access
+            ? new Date(adm.last_access).toLocaleString('pt-BR')
+            : 'Nunca',
+        }))
+        setAdmins(mapped)
+      }
+    } catch (err: any) {
+      console.error('Error fetching admins:', err)
+      Alert.alert(
+        'Erro',
+        'Não foi possível carregar a lista de administradores.',
+      )
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchAdmins()
+  }, [fetchAdmins])
 
   // Filtering Logic
   const filteredAdmins = useMemo(() => {
@@ -160,7 +173,7 @@ export function AdminsManagementScreen() {
   }
 
   // Save creation/edition
-  const handleSaveAdmin = () => {
+  const handleSaveAdmin = async () => {
     if (!formName.trim() || !formEmail.trim() || !formLogin.trim()) {
       Alert.alert('Erro de Validação', 'Por favor, preencha todos os campos.')
       return
@@ -173,40 +186,55 @@ export function AdminsManagementScreen() {
       return
     }
 
-    if (editingAdmin) {
-      // Edit mode
-      setAdmins((prev) =>
-        prev.map((adm) =>
-          adm.id === editingAdmin.id
-            ? {
-                ...adm,
-                name: formName.trim(),
-                email: formEmail.trim().toLowerCase(),
-                login: formLogin.trim().toLowerCase(),
-                role: formRole,
-              }
-            : adm,
-        ),
-      )
-      Alert.alert('Sucesso', 'Administrador atualizado com sucesso.')
-    } else {
-      // Create mode
-      const newId = `ADM-0${admins.length + 1}`
-      const newAdmin: Admin = {
-        id: newId,
-        name: formName.trim(),
-        login: formLogin.trim().toLowerCase(),
-        email: formEmail.trim().toLowerCase(),
-        role: formRole,
-        status: 'active',
-        createdAt: new Date().toLocaleDateString('pt-BR'),
-        lastAccess: 'Nunca',
-      }
-      setAdmins((prev) => [...prev, newAdmin])
-      Alert.alert('Sucesso', 'Novo administrador cadastrado com sucesso.')
-    }
+    setIsLoading(true)
+    try {
+      if (editingAdmin) {
+        // Edit mode
+        const { error } = await supabase
+          .from('administrators')
+          .update({
+            name: formName.trim(),
+            email: formEmail.trim().toLowerCase(),
+            login: formLogin.trim().toLowerCase(),
+            role: formRole,
+          })
+          .eq('id', editingAdmin.id)
 
-    setIsModalOpen(false)
+        if (error) throw error
+
+        Alert.alert('Sucesso', 'Administrador atualizado com sucesso.')
+      } else {
+        // Create mode using signUp
+        const { error } = await supabase.auth.signUp({
+          email: formEmail.trim().toLowerCase(),
+          password: 'TemporaryAdminPassword123!', // Senha provisória para primeiro acesso
+          options: {
+            data: {
+              name: formName.trim(),
+              login: formLogin.trim().toLowerCase(),
+              role: formRole,
+            },
+          },
+        })
+
+        if (error) throw error
+
+        Alert.alert(
+          'Sucesso',
+          'Novo administrador cadastrado com sucesso. Um e-mail de confirmação de cadastro foi disparado.',
+        )
+      }
+      setIsModalOpen(false)
+      fetchAdmins()
+    } catch (err: any) {
+      console.error('Error saving admin:', err)
+      Alert.alert(
+        'Erro',
+        err.message || 'Ocorreu um erro ao salvar o administrador.',
+      )
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   // Toggle status (Active/Inactive)
@@ -230,18 +258,29 @@ export function AdminsManagementScreen() {
         {
           text: nextStatus === 'active' ? 'Ativar' : 'Desativar',
           style: nextStatus === 'inactive' ? 'destructive' : 'default',
-          onPress: () => {
-            setAdmins((prev) =>
-              prev.map((adm) =>
-                adm.id === admin.id ? { ...adm, status: nextStatus } : adm,
-              ),
-            )
-            Alert.alert(
-              'Sucesso',
-              `O administrador foi ${
-                nextStatus === 'active' ? 'ativado' : 'desativado'
-              } com sucesso.`,
-            )
+          onPress: async () => {
+            try {
+              const { error } = await supabase
+                .from('administrators')
+                .update({ status: nextStatus })
+                .eq('id', admin.id)
+
+              if (error) throw error
+
+              Alert.alert(
+                'Sucesso',
+                `O administrador foi ${
+                  nextStatus === 'active' ? 'ativado' : 'desativado'
+                } com sucesso.`,
+              )
+              fetchAdmins()
+            } catch (err: any) {
+              console.error('Error toggling admin status:', err)
+              Alert.alert(
+                'Erro',
+                'Não foi possível alterar o status do administrador.',
+              )
+            }
           },
         },
       ],
@@ -266,12 +305,24 @@ export function AdminsManagementScreen() {
         {
           text: 'Excluir',
           style: 'destructive',
-          onPress: () => {
-            setAdmins((prev) => prev.filter((adm) => adm.id !== admin.id))
-            Alert.alert(
-              'Removido',
-              'O administrador foi removido permanentemente do sistema.',
-            )
+          onPress: async () => {
+            try {
+              const { error } = await supabase
+                .from('administrators')
+                .delete()
+                .eq('id', admin.id)
+
+              if (error) throw error
+
+              Alert.alert(
+                'Removido',
+                'O administrador foi removido permanentemente do sistema.',
+              )
+              fetchAdmins()
+            } catch (err: any) {
+              console.error('Error deleting admin:', err)
+              Alert.alert('Erro', 'Não foi possível remover o administrador.')
+            }
           },
         },
       ],

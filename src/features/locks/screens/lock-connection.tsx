@@ -17,6 +17,7 @@ import {
 import { useEffect } from 'react'
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   Text,
   TouchableOpacity,

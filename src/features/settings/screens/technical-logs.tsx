@@ -21,7 +21,7 @@ import {
   User,
   X,
 } from 'lucide-react-native'
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   FlatList,
@@ -34,6 +34,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { supabase } from '@/services/supabase'
 import { useAppTheme } from '@/theme/provider'
 
 export interface TechnicalLog {
@@ -55,164 +56,6 @@ export interface TechnicalLog {
   timestamp: string
   payload: object
 }
-
-const INITIAL_LOGS: TechnicalLog[] = [
-  {
-    id: 'LOG-307',
-    type: 'login_admin',
-    title: 'Login Administrativo Efetuado',
-    description: 'Sessão iniciada com sucesso via autenticação Supabase Auth.',
-    operatorName: 'Lucas Furtado',
-    operatorEmail: 'lucas.furtado@petlock.com.br',
-    deviceInfo: 'iPhone 15 Pro - iOS 17.4 (App)',
-    status: 'success',
-    timestamp: 'Hoje, 14:52:06',
-    payload: {
-      auth_provider: 'supabase',
-      session_id: 'sess_9f02931a-e83c-4b67-bf10-721ac82b3d11',
-      client_ip: '177.105.82.14',
-      token_expiration: '2026-06-12T22:52:06.000Z',
-      user_agent: 'Expo/2.30.4 (iOS 17.4; iPhone 15 Pro)',
-    },
-  },
-  {
-    id: 'LOG-306',
-    type: 'sync_failure',
-    title: 'Falha de Sincronização em Nuvem',
-    description:
-      'Não foi possível enviar comandos offline para o Supabase (Timeout).',
-    operatorName: 'Sistema',
-    operatorEmail: 'system@petlock.com.br',
-    deviceInfo: 'App Background worker',
-    status: 'failure',
-    timestamp: 'Hoje, 14:15:30',
-    payload: {
-      target_endpoint: 'https://api.supabase.co/rest/v1/pending_commands',
-      http_status: 504,
-      error_message: 'Gateway Timeout / Connection Refused',
-      retry_attempt: 3,
-      offline_queue_size: 2,
-    },
-  },
-  {
-    id: 'LOG-305',
-    type: 'enable_enroll',
-    title: 'Modo de Cadastro BLE Ativado',
-    description:
-      'Solicitação local enviada à fechadura para escaneamento de credenciais.',
-    operatorName: 'Lucas Furtado',
-    operatorEmail: 'lucas.furtado@petlock.com.br',
-    deviceInfo: 'ESP32-Lock v1.2 (BLE Connected)',
-    status: 'success',
-    timestamp: 'Hoje, 11:40:12',
-    payload: {
-      action: 'activate_enroll',
-      device_mac: '24:0A:C4:8A:58:3C',
-      duration_seconds: 120,
-      protocol_version: '1.0-AES',
-      ble_signal_dbm: -64,
-    },
-  },
-  {
-    id: 'LOG-304',
-    type: 'revoke_credential',
-    title: 'Revogação de Credencial Executada',
-    description:
-      'Cartão RFID UID E5:F6:G7:H8 revogado e marcado para exclusão física.',
-    operatorName: 'Mariana Silva',
-    operatorEmail: 'mariana.silva@petlock.com.br',
-    deviceInfo: 'Vite Administration Dashboard',
-    status: 'success',
-    timestamp: 'Ontem, 16:30:45',
-    payload: {
-      target_user_id: 'USR-003',
-      target_user_name: 'Carla Costa',
-      credential_type: 'rfid',
-      rfid_uid: 'E5:F6:G7:H8',
-      supabase_sync: 'completed',
-      esp32_command_queued: 'CMD-104',
-    },
-  },
-  {
-    id: 'LOG-303',
-    type: 'ble_failure',
-    title: 'Falha de Conexão Bluetooth (BLE)',
-    description:
-      'Conexão interrompida de forma inesperada durante envio de payload.',
-    operatorName: 'Lucas Furtado',
-    operatorEmail: 'lucas.furtado@petlock.com.br',
-    deviceInfo: 'ESP32-Lock (Desconectado)',
-    status: 'failure',
-    timestamp: '10 Jun 2026, 09:22:18',
-    payload: {
-      error_code: 'GATT_CONN_TIMEOUT',
-      error_id: 133,
-      rssi_at_failure: -89,
-      last_known_service_uuid: '4fafc201-1fb5-459e-8fcc-c5c9c331914b',
-      active_transfer: 'fingerprint_index_sync',
-    },
-  },
-  {
-    id: 'LOG-302',
-    type: 'edit_user',
-    title: 'Edição de Cadastro de Usuário',
-    description: 'Atualização de e-mail e notas internas no perfil do usuário.',
-    operatorName: 'Mariana Silva',
-    operatorEmail: 'mariana.silva@petlock.com.br',
-    deviceInfo: 'Vite Administration Dashboard',
-    status: 'success',
-    timestamp: '09 Jun 2026, 17:15:00',
-    payload: {
-      user_id: 'USR-002',
-      fields_modified: {
-        email: 'bruno.souza.new@email.com',
-        notes: 'Acesso temporário prorrogado até fim de junho.',
-      },
-      previous_values: {
-        email: 'bruno.souza@email.com',
-        notes: 'Acesso temporário padrão.',
-      },
-    },
-  },
-  {
-    id: 'LOG-301',
-    type: 'create_user',
-    title: 'Cadastro de Novo Usuário',
-    description:
-      'Novo usuário inserido localmente aguardando associação física.',
-    operatorName: 'Lucas Furtado',
-    operatorEmail: 'lucas.furtado@petlock.com.br',
-    deviceInfo: 'Android 14 (App)',
-    status: 'success',
-    timestamp: '08 Jun 2026, 10:05:12',
-    payload: {
-      user_id: 'USR-004',
-      name: 'Daniel Lima',
-      email: 'daniel.lima@empresa.com',
-      initial_status: 'pending',
-      linked_credentials: [],
-      creator_role: 'SUPER_ADMIN',
-    },
-  },
-  {
-    id: 'LOG-300',
-    type: 'ble_failure',
-    title: 'Alerta: Sinal BLE Fraco Detectado',
-    description:
-      'A intensidade do sinal Bluetooth com a fechadura está abaixo do limite recomendado.',
-    operatorName: 'Sistema',
-    operatorEmail: 'system@petlock.com.br',
-    deviceInfo: 'ESP32-Lock (Conectado)',
-    status: 'warning',
-    timestamp: '07 Jun 2026, 15:44:02',
-    payload: {
-      rssi: -94,
-      threshold_warning: -85,
-      recommendation: 'Aproxime o smartphone do leitor eletrônico.',
-      device_mac: '24:0A:C4:8A:58:3C',
-    },
-  },
-]
 
 type LogCategoryFilter = 'all' | 'operations' | 'hardware' | 'sync' | 'security'
 type LogStatusFilter = 'all' | 'success' | 'failure' | 'warning'
@@ -248,13 +91,64 @@ export function TechnicalLogsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<any>>()
 
   // State
-  const [logs] = useState<TechnicalLog[]>(INITIAL_LOGS)
+  const [logs, setLogs] = useState<TechnicalLog[]>([])
   const [searchText, setSearchText] = useState('')
   const [selectedCategory, setSelectedCategory] =
     useState<LogCategoryFilter>('all')
   const [selectedStatus, setSelectedStatus] = useState<LogStatusFilter>('all')
   const [selectedLog, setSelectedLog] = useState<TechnicalLog | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
+  const [_isLoading, setIsLoading] = useState(false)
+
+  const fetchLogs = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const { data, error } = await supabase
+        .from('technical_logs')
+        .select(`
+          id,
+          type,
+          title,
+          description,
+          operator_id,
+          device_info,
+          status,
+          payload,
+          created_at,
+          administrators ( name, email )
+        `)
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+
+      if (data) {
+        const mapped = data.map((log: any) => ({
+          id: log.id,
+          type: log.type,
+          title: log.title,
+          description: log.description,
+          operatorName: log.administrators?.name || 'Sistema',
+          operatorEmail: log.administrators?.email || 'system@petlock.com.br',
+          deviceInfo: log.device_info || 'Dispositivo N/A',
+          status: log.status,
+          timestamp: log.created_at
+            ? new Date(log.created_at).toLocaleString('pt-BR')
+            : 'N/A',
+          payload: log.payload || {},
+        }))
+        setLogs(mapped)
+      }
+    } catch (err: any) {
+      console.error('Error fetching logs:', err)
+      Alert.alert('Erro', 'Não foi possível carregar os logs técnicos.')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchLogs()
+  }, [fetchLogs])
 
   const handleGoBack = () => {
     navigation.goBack()

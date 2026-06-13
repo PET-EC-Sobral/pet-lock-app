@@ -12,9 +12,16 @@ import {
   CreditCard,
 } from 'lucide-react-native'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Alert,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/ui/button'
+import { supabase } from '@/services/supabase'
 import { useAppTheme } from '@/theme/provider'
 import { useLockConnection } from '../../locks/context/lock-connection-context'
 
@@ -104,10 +111,23 @@ export function EnrollRfidScreen() {
     }
   }
 
-  const handleSaveAndConfirm = () => {
-    // Show confirmation and pop screen
-    AlertTriangle
-    navigation.goBack()
+  const handleSaveAndConfirm = async () => {
+    try {
+      const { error } = await supabase.from('rfid_credentials').insert({
+        user_id: userId,
+        rfid_uid: readRfidUid,
+        status: 'active',
+        sync_status: connectionStatus === 'connected' ? 'synced' : 'pending',
+      })
+
+      if (error) throw error
+
+      Alert.alert('Sucesso', 'Cartão RFID vinculado ao usuário com sucesso!')
+      navigation.goBack()
+    } catch (err: any) {
+      console.error('Error saving RFID credential:', err)
+      Alert.alert('Erro', 'Não foi possível vincular o cartão RFID.')
+    }
   }
 
   const handleGoBack = () => {

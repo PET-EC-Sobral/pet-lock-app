@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from 'react'
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   Text,
   TouchableOpacity,
@@ -21,6 +22,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/ui/button'
+import { supabase } from '@/services/supabase'
 import { useAppTheme } from '@/theme/provider'
 import { useLockConnection } from '../../locks/context/lock-connection-context'
 
@@ -140,8 +142,27 @@ export function EnrollFingerprintScreen() {
     }
   }
 
-  const handleSaveAndConfirm = () => {
-    navigation.goBack()
+  const handleSaveAndConfirm = async () => {
+    try {
+      const { error } = await supabase.from('fingerprint_credentials').insert({
+        user_id: userId,
+        fingerprint_index: fingerprintSlot,
+        fingerprint_name:
+          selectedFingerId !== null
+            ? getFingerName(selectedFingerId)
+            : 'Digital',
+        status: 'active',
+        sync_status: connectionStatus === 'connected' ? 'synced' : 'pending',
+      })
+
+      if (error) throw error
+
+      Alert.alert('Sucesso', 'Digital vinculada ao usuário com sucesso!')
+      navigation.goBack()
+    } catch (err: any) {
+      console.error('Error saving fingerprint credential:', err)
+      Alert.alert('Erro', 'Não foi possível vincular a digital.')
+    }
   }
 
   const handleGoBack = () => {
