@@ -549,7 +549,7 @@ export function PendingCommandsScreen() {
               backgroundColor: colors.card,
               borderColor: colors.border,
               borderWidth: 1,
-              borderRadius: radius.base,
+              borderRadius: radius.sm,
               padding: 32,
               alignItems: 'center',
               justifyContent: 'center',

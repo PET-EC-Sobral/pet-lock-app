@@ -241,7 +241,7 @@ export function HomeScreen() {
             backgroundColor: colors.card,
             borderColor: colors.border,
             borderWidth: 1,
-            borderRadius: radius.base,
+            borderRadius: radius.sm,
             padding: 20,
             marginBottom: 24,
             ...shadows,

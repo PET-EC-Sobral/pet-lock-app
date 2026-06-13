@@ -1,6 +1,6 @@
 import { type RouteProp, useRoute } from '@react-navigation/native'
 import { AlertCircle, Plus, Search, X } from 'lucide-react-native'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
   FlatList,
@@ -33,6 +33,7 @@ export function UsersListScreen() {
   const [searchText, setSearchText] = useState('')
   const [selectedFilter, setSelectedFilter] = useState<FilterType>('all')
   const [isLoading, setIsLoading] = useState(false)
+  const [hasHandledRouteParam, setHasHandledRouteParam] = useState(false)
 
   // Modals Visibility and Selected User references
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
@@ -40,7 +41,7 @@ export function UsersListScreen() {
   const [isEditVisible, setIsEditVisible] = useState(false)
   const [isCreateVisible, setIsCreateVisible] = useState(false)
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setIsLoading(true)
     try {
       const { data, error } = await supabase
@@ -110,22 +111,28 @@ export function UsersListScreen() {
     } finally {
       setIsLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     fetchUsers()
   }, [fetchUsers])
 
+  // Reset route param handling when route param changes
+  useEffect(() => {
+    setHasHandledRouteParam(false)
+  }, [route.params?.userId])
+
   // Auto-open detail if userId is passed in route params
   useEffect(() => {
-    if (route.params?.userId && users.length > 0) {
+    if (route.params?.userId && users.length > 0 && !hasHandledRouteParam) {
       const targetUser = users.find((u) => u.id === route.params.userId)
       if (targetUser) {
         setSelectedUser(targetUser)
         setIsDetailVisible(true)
+        setHasHandledRouteParam(true)
       }
     }
-  }, [route.params?.userId, users])
+  }, [route.params?.userId, users, hasHandledRouteParam])
 
   // Filtering Logic
   const filteredUsers = useMemo(() => {
