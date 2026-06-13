@@ -191,7 +191,7 @@ CREATE INDEX idx_technical_logs_created_at ON public.technical_logs (created_at 
 
 ## 4. Segurança e RLS (Row Level Security)
 
-Como o banco utiliza Supabase, configuramos a proteção para garantir que **apenas administradores ativos** possam ler e modificar os dados operacionais:
+Como o banco utiliza Supabase, configuramos a proteção para garantir que **apenas administradores ativos** possam ler e modificar os dados operacionais. A segurança da própria tabela de administradores foi otimizada para evitar referências inseguras a metadados no cliente (`user_metadata`) e loops de recursão infinita (erro `42P17`):
 
 ```sql
 -- Ativar RLS nas tabelas principais
@@ -203,7 +203,7 @@ ALTER TABLE public.pending_commands ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.access_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.technical_logs ENABLE ROW LEVEL SECURITY;
 
--- Função auxiliar para validar se o usuário atual autenticado é um administrador ativo
+-- 4.1 Funções auxiliares (SECURITY DEFINER + SET search_path para prevenção de loops de RLS)
 CREATE OR REPLACE FUNCTION public.is_active_admin()
 RETURNS BOOLEAN AS $$
 BEGIN
@@ -212,13 +212,77 @@ BEGIN
     WHERE id = auth.uid() AND status = 'active'
   );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
--- Exemplo de política de RLS para lock_users
-CREATE POLICY "Apenas administradores ativos podem gerenciar usuários da fechadura"
-    ON public.lock_users
-    FOR ALL
-    TO authenticated
-    USING (public.is_active_admin())
-    WITH CHECK (public.is_active_admin());
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS BOOLEAN AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.administrators
+    WHERE id = auth.uid() AND role = 'SUPER_ADMIN'::public.admin_role AND status = 'active'
+  );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- 4.2 Trigger de validação de atualizações na tabela administrators
+CREATE OR REPLACE FUNCTION public.check_admin_update()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- Se o operador logado for um SUPER_ADMIN ativo, permite qualquer alteração
+  IF EXISTS (
+    SELECT 1 FROM public.administrators
+    WHERE id = auth.uid() AND role = 'SUPER_ADMIN'::public.admin_role AND status = 'active'
+  ) THEN
+    RETURN NEW;
+  END IF;
+
+  -- Se não for super admin, o usuário só pode atualizar o próprio perfil (ex: last_access)
+  IF auth.uid() <> NEW.id THEN
+    RAISE EXCEPTION 'Acesso negado. Apenas super administradores podem gerenciar outros perfis.';
+  END IF;
+
+  -- Um administrador comum não pode mudar o seu próprio papel (role) ou status
+  IF NEW.role <> OLD.role OR NEW.status <> OLD.status THEN
+    RAISE EXCEPTION 'Acesso negado. Você não pode alterar seu próprio papel (role) ou status.';
+  END IF;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+CREATE TRIGGER before_admin_update
+  BEFORE UPDATE ON public.administrators
+  FOR EACH ROW EXECUTE FUNCTION public.check_admin_update();
+
+-- 4.3 Políticas RLS seguras para administrators (livres de recursão)
+CREATE POLICY "Permitir leitura de si mesmo ou por admins ativos" ON public.administrators
+    FOR SELECT TO authenticated 
+    USING (auth.uid() = id OR public.is_active_admin());
+
+CREATE POLICY "Permitir update para si mesmo ou super admins" ON public.administrators
+    FOR UPDATE TO authenticated 
+    USING (auth.uid() = id OR public.is_super_admin());
+
+CREATE POLICY "Permitir delete apenas para super admins" ON public.administrators
+    FOR DELETE TO authenticated 
+    USING (public.is_super_admin());
+
+-- 4.4 Políticas para as tabelas operacionais (lock_users, rfid_credentials, fingerprint_credentials, etc.)
+CREATE POLICY "Administradores ativos operam lock_users" ON public.lock_users
+    FOR ALL TO authenticated USING (public.is_active_admin()) WITH CHECK (public.is_active_admin());
+
+CREATE POLICY "Administradores ativos operam rfid_credentials" ON public.rfid_credentials
+    FOR ALL TO authenticated USING (public.is_active_admin()) WITH CHECK (public.is_active_admin());
+
+CREATE POLICY "Administradores ativos operam fingerprint_credentials" ON public.fingerprint_credentials
+    FOR ALL TO authenticated USING (public.is_active_admin()) WITH CHECK (public.is_active_admin());
+
+CREATE POLICY "Administradores ativos operam pending_commands" ON public.pending_commands
+    FOR ALL TO authenticated USING (public.is_active_admin()) WITH CHECK (public.is_active_admin());
+
+CREATE POLICY "Administradores ativos operam access_logs" ON public.access_logs
+    FOR ALL TO authenticated USING (public.is_active_admin()) WITH CHECK (public.is_active_admin());
+
+CREATE POLICY "Administradores ativos operam technical_logs" ON public.technical_logs
+    FOR ALL TO authenticated USING (public.is_active_admin()) WITH CHECK (public.is_active_admin());
 ```
