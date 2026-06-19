@@ -11,6 +11,12 @@ import { AuthProvider } from './features/auth/context/auth-context'
 import { LockConnectionProvider } from './features/locks/context/lock-connection-context'
 import { RootNavigator } from './navigation'
 import { ThemeProvider } from './theme/provider'
+import { LogBox } from 'react-native'
+
+LogBox.ignoreLogs([
+  'new NativeEventEmitter() was called with a non-null argument without the required addListener method',
+  'new NativeEventEmitter() was called with a non-null argument without the required removeListeners method',
+])
 
 export default function App() {
   useFonts({

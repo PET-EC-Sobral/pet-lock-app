@@ -40,7 +40,7 @@ export function EnrollRfidScreen() {
 
   const { userId, userName } = route.params
 
-  const { connectionStatus, sendEnrollCommand, enrollStep, enrollProgress } =
+  const { connectionStatus, sendEnrollCommand, enrollStep, enrollProgress, enrollDetails } =
     useLockConnection()
 
   const [localStep, setLocalStep] = useState<
@@ -66,7 +66,14 @@ export function EnrollRfidScreen() {
         setStatusMessage('Leitor Ativo: Aproxime o cartão RFID da fechadura...')
       } else if (enrollStep === 'success') {
         setLocalStep('success')
-        setReadRfidUid('E9:D8:C7:B6')
+        const match = enrollDetails?.match(/rfid_code:(\d+)/)
+        if (match) {
+          const decimalCode = Number(match[1])
+          const hexCode = decimalCode.toString(16).toUpperCase().padStart(8, '0')
+          setReadRfidUid(hexCode)
+        } else {
+          setReadRfidUid('E9D8C7B6')
+        }
         setStatusMessage('Cartão RFID gravado na fechadura!')
       } else if (enrollStep === 'failed') {
         setLocalStep('failed')

@@ -55,7 +55,7 @@ export function EnrollFingerprintScreen() {
 
   const { userId, userName } = route.params
 
-  const { connectionStatus, sendEnrollCommand, enrollStep, enrollProgress } =
+  const { connectionStatus, sendEnrollCommand, enrollStep, enrollProgress, enrollDetails } =
     useLockConnection()
 
   const [selectedFingerId, setSelectedFingerId] = useState<number | null>(null)
@@ -88,7 +88,9 @@ export function EnrollFingerprintScreen() {
         )
       } else if (enrollStep === 'success') {
         setLocalStep('success')
-        setFingerprintSlot(8) // Simulated physical slot index saved
+        const match = enrollDetails?.match(/fingerprint_index:(\d+)/)
+        const slot = match ? Number(match[1]) : 8
+        setFingerprintSlot(slot)
         setStatusMessage('Biometria gravada no ESP32 com sucesso!')
       } else if (enrollStep === 'failed') {
         setLocalStep('failed')

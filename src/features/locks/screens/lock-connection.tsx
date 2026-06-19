@@ -49,16 +49,12 @@ export function LockConnectionScreen() {
     remoteOpen,
   } = useLockConnection()
 
-  // Start scanning automatically if disconnected
+  // Start scanning automatically on mount if disconnected
   useEffect(() => {
-    if (
-      connectionStatus === 'disconnected' &&
-      scannedDevices.length === 0 &&
-      !isScanning
-    ) {
+    if (connectionStatus === 'disconnected') {
       startScanning()
     }
-  }, [connectionStatus, scannedDevices, isScanning, startScanning])
+  }, [])
 
   const handleRemoteOpen = async () => {
     const success = await remoteOpen()
